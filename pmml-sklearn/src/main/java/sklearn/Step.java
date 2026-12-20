@@ -104,7 +104,17 @@ public class Step extends PythonObject implements HasNumberOfFeatures, HasType {
 	}
 
 	public String getSkLearnVersion(){
-		return getOptionalString(SkLearnFields.SKLEARN_VERSION);
+		String sklearnVersion = getOptionalString(SkLearnFields.SKLEARN_VERSION);
+
+		if(sklearnVersion == null){
+			Step parent = getParent();
+
+			if(parent != null){
+				return parent.getSkLearnVersion();
+			}
+		}
+
+		return sklearnVersion;
 	}
 
 	public Classifier getClassifier(String name){

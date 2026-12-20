@@ -60,7 +60,6 @@ import sklearn.EstimatorCastException;
 import sklearn.EstimatorUtil;
 import sklearn.HasEstimator;
 import sklearn.SkLearnClassifier;
-import sklearn.Step;
 import sklearn.VersionUtil;
 import sklearn.ensemble.gradient_boosting.GradientBoostingClassifier;
 import sklearn.linear_model.LinearClassifier;
@@ -302,21 +301,6 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 	@Override
 	public List<?> getClasses(){
 		return getClasses("classes");
-	}
-
-	@Override
-	public String getSkLearnVersion(){
-		String sklearnVersion = super.getSkLearnVersion();
-
-		if(sklearnVersion == null){
-			Step parent = getParent();
-
-			if(parent != null){
-				return parent.getSkLearnVersion();
-			}
-		}
-
-		return sklearnVersion;
 	}
 
 	public List<Calibrator> getCalibrators(){
