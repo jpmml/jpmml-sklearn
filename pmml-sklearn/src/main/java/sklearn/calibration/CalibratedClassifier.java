@@ -241,51 +241,113 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 			}
 
 			models.add(model);
-
-			// XXX
-			if(categoricalLabel.size() == 2){
-				SchemaUtil.checkSize(2, decisionFunctionFeatures);
-
-				decisionFunctionFeatures = decisionFunctionFeatures.subList(1, 2);
-			}
 		}
-
-		SchemaUtil.checkSize(calibrators.size(), decisionFunctionFeatures);
 
 		RegressionModel calibratorModel;
 
-		if(calibrators.size() == 1){
-			categoricalLabel.expectCardinality(2);
+		if(Objects.equals(CalibratedClassifier.METHOD_ISOTONIC, method) || Objects.equals(CalibratedClassifier.METHOD_SIGMOID, method)){
 
-			Calibrator calibrator = calibrators.get(0);
-			Model featureModel = models.get(0);
-			Feature feature = decisionFunctionFeatures.get(0);
+			if(calibrators.size() == 1){
+				categoricalLabel.expectCardinality(2);
 
-			Feature calibratedFeature = calibrate(calibrator, featureModel, feature, logit, encoder);
+				// XXX
+				if(decisionFunctionFeatures.size() == 2){
+					decisionFunctionFeatures = decisionFunctionFeatures.subList(1, 2);
+				}
 
-			calibratorModel = RegressionModelUtil.createBinaryLogisticClassification(Collections.singletonList(calibratedFeature), Collections.singletonList(1d), null, RegressionModel.NormalizationMethod.NONE, false, schema);
-		} else
+				SchemaUtil.checkSize(1, decisionFunctionFeatures);
 
-		if(calibrators.size() >= 3){
-			categoricalLabel.expectCardinality(calibrators.size());
-
-			List<RegressionTable> regressionTables = new ArrayList<>();
-
-			for(int i = 0; i < calibrators.size(); i++){
-				Calibrator calibrator = calibrators.get(i);
-				Model featureModel = models.size() == 1 ? models.get(0) : models.get(i);
-				Feature feature = decisionFunctionFeatures.get(i);
+				Calibrator calibrator = calibrators.get(0);
+				Model featureModel = models.get(0);
+				Feature feature = decisionFunctionFeatures.get(0);
 
 				Feature calibratedFeature = calibrate(calibrator, featureModel, feature, logit, encoder);
 
-				RegressionTable regressionTable = RegressionModelUtil.createRegressionTable(Collections.singletonList(calibratedFeature), Collections.singletonList(1d), null)
-					.setTargetCategory(categoricalLabel.getValue(i));
+				calibratorModel = RegressionModelUtil.createBinaryLogisticClassification(Collections.singletonList(calibratedFeature), Collections.singletonList(1d), null, RegressionModel.NormalizationMethod.NONE, false, schema);
+			} else
 
-				regressionTables.add(regressionTable);
+			if(calibrators.size() >= 3){
+				SchemaUtil.checkSize(calibrators.size(), decisionFunctionFeatures);
+
+				categoricalLabel.expectCardinality(calibrators.size());
+
+				List<RegressionTable> regressionTables = new ArrayList<>();
+
+				for(int i = 0; i < calibrators.size(); i++){
+					Calibrator calibrator = calibrators.get(i);
+					Model featureModel = models.size() == 1 ? models.get(0) : models.get(i);
+					Feature feature = decisionFunctionFeatures.get(i);
+
+					Feature calibratedFeature = calibrate(calibrator, featureModel, feature, logit, encoder);
+
+					RegressionTable regressionTable = RegressionModelUtil.createRegressionTable(Collections.singletonList(calibratedFeature), Collections.singletonList(1d), null)
+						.setTargetCategory(categoricalLabel.getValue(i));
+
+					regressionTables.add(regressionTable);
+				}
+
+				calibratorModel = new RegressionModel(MiningFunction.CLASSIFICATION, ModelUtil.createMiningSchema(categoricalLabel), regressionTables)
+					.setNormalizationMethod(RegressionModel.NormalizationMethod.SIMPLEMAX);
+			} else
+
+			{
+				throw new IllegalArgumentException();
+			}
+		} else
+
+		if(Objects.equals(CalibratedClassifier.METHOD_TEMPERATURE, method)){
+			TemperatureScaling temperatureScaling = (TemperatureScaling)Iterables.getOnlyElement(calibrators);
+
+			Number beta = temperatureScaling.getBeta();
+
+			List<RegressionTable> regressionTables = new ArrayList<>();
+
+			if(decisionFunctionFeatures.size() == 1){
+				categoricalLabel.expectCardinality(2);
+
+				Model featureModel = models.get(0);
+				Feature feature = decisionFunctionFeatures.get(0);
+
+				encoder.export(featureModel, feature.getName());
+
+				List<Number> coefficients = Arrays.asList(-beta.doubleValue(), beta);
+
+				for(int i = 0; i < coefficients.size(); i++){
+					Number coefficient = coefficients.get(i);
+
+					RegressionTable regressionTable = RegressionModelUtil.createRegressionTable(Collections.singletonList(feature), Collections.singletonList(coefficient), null)
+						.setTargetCategory(categoricalLabel.getValue(i));
+
+					regressionTables.add(regressionTable);
+				}
+			} else
+
+			if(decisionFunctionFeatures.size() >= 2){
+				categoricalLabel.expectCardinality(decisionFunctionFeatures.size());
+
+				for(int i = 0; i < decisionFunctionFeatures.size(); i++){
+					Model featureModel = models.size() == 1 ? models.get(0) : models.get(i);
+					Feature feature = decisionFunctionFeatures.get(i);
+
+					encoder.export(featureModel, feature.getName());
+
+					if(!decisionFunction){
+						feature = log(featureModel, feature, encoder);
+					}
+
+					RegressionTable regressionTable = RegressionModelUtil.createRegressionTable(Collections.singletonList(feature), Collections.singletonList(beta), null)
+						.setTargetCategory(categoricalLabel.getValue(i));
+
+					regressionTables.add(regressionTable);
+				}
+			} else
+
+			{
+				throw new IllegalArgumentException();
 			}
 
 			calibratorModel = new RegressionModel(MiningFunction.CLASSIFICATION, ModelUtil.createMiningSchema(categoricalLabel), regressionTables)
-				.setNormalizationMethod(RegressionModel.NormalizationMethod.SIMPLEMAX);
+				.setNormalizationMethod(RegressionModel.NormalizationMethod.SOFTMAX);
 		} else
 
 		{
@@ -314,7 +376,7 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 	}
 
 	public String getMethod(){
-		return getEnum("method", this::getString, Arrays.asList(CalibratedClassifier.METHOD_ISOTONIC, CalibratedClassifier.METHOD_SIGMOID));
+		return getEnum("method", this::getString, Arrays.asList(CalibratedClassifier.METHOD_ISOTONIC, CalibratedClassifier.METHOD_SIGMOID, CalibratedClassifier.METHOD_TEMPERATURE));
 	}
 
 	private String getDecisionFunctionField(Object value){
@@ -379,11 +441,24 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 	}
 
 	static
-	private Feature logit(Model model, Feature feature, SkLearnEncoder encoder){
-		Constant lowerBound = ExpressionUtil.createConstant(0d + CalibratedClassifier.EPS);
-		Constant upperBound = ExpressionUtil.createConstant(1d - CalibratedClassifier.EPS);
+	private Feature log(Model model, Feature feature, SkLearnEncoder encoder){
+		Apply apply = clip(feature, encoder);
 
-		Apply apply = (Apply)NumPyFunctions.CLIP.encode(Arrays.asList(feature.ref(), lowerBound, upperBound), encoder);
+		apply = (Apply)NumPyFunctions.LOG.encode(Collections.singletonList(apply), encoder);
+
+		OutputField outputField = new OutputField(FieldNameUtil.create("log", feature), OpType.CONTINUOUS, DataType.DOUBLE)
+			.setResultFeature(ResultFeature.TRANSFORMED_VALUE)
+			.setFinalResult(false)
+			.setExpression(apply);
+
+		DerivedField derivedField = encoder.createDerivedField(model, outputField, true);
+
+		return new ContinuousFeature(encoder, derivedField);
+	}
+
+	static
+	private Feature logit(Model model, Feature feature, SkLearnEncoder encoder){
+		Apply apply = clip(feature, encoder);
 
 		apply = (Apply)SciPySpecialFunctions.LOGIT.encode(Collections.singletonList(apply), encoder);
 
@@ -397,9 +472,18 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 		return new ContinuousFeature(encoder, derivedField);
 	}
 
+	static
+	private Apply clip(Feature feature, SkLearnEncoder encoder){
+		Constant lowerBound = ExpressionUtil.createConstant(0d + CalibratedClassifier.EPS);
+		Constant upperBound = ExpressionUtil.createConstant(1d - CalibratedClassifier.EPS);
+
+		return (Apply)NumPyFunctions.CLIP.encode(Arrays.asList(feature.ref(), lowerBound, upperBound), encoder);
+	}
+
 	private static final double EPS = Math.ulp(1d);
 
 	private static final String METHOD_ISOTONIC = "isotonic";
 	private static final String METHOD_SIGMOID = "sigmoid";
+	private static final String METHOD_TEMPERATURE = "temperature";
 
 }

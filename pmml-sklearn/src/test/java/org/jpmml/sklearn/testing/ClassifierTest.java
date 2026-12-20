@@ -446,6 +446,11 @@ public class ClassifierTest extends ValidatingSkLearnEncoderBatchTest implements
 	}
 
 	@Test
+	public void evaluateRandomForestTemperatureAudit() throws Exception {
+		evaluate(RANDOM_FOREST + "Temperature", AUDIT);
+	}
+
+	@Test
 	public void evaluateRandomForestAuditNA() throws Exception {
 		evaluate(RANDOM_FOREST, AUDIT_NA);
 	}
@@ -463,6 +468,11 @@ public class ClassifierTest extends ValidatingSkLearnEncoderBatchTest implements
 	@Test
 	public void evaluateRidgeSigmoidAudit() throws Exception {
 		evaluate(RIDGE + "Sigmoid", AUDIT);
+	}
+
+	@Test
+	public void evaluateRidgeTemperatureAudit() throws Exception {
+		evaluate(RIDGE + "Temperature", AUDIT);
 	}
 
 	@Test
@@ -503,6 +513,11 @@ public class ClassifierTest extends ValidatingSkLearnEncoderBatchTest implements
 	@Test
 	public void evaluateDecisionTreeIsotonicIris() throws Exception {
 		evaluate(DECISION_TREE + "Isotonic", IRIS);
+	}
+
+	@Test
+	public void evaluateDecisionTreeTemperatureIris() throws Exception {
+		evaluate(DECISION_TREE + "Temperature", IRIS);
 	}
 
 	@Test
@@ -613,6 +628,11 @@ public class ClassifierTest extends ValidatingSkLearnEncoderBatchTest implements
 	@Test
 	public void evaluateRidgeSigmoidIris() throws Exception {
 		evaluate(RIDGE + "Sigmoid", IRIS);
+	}
+
+	@Test
+	public void evaluateRidgeTemperatureIris() throws Exception {
+		evaluate(RIDGE + "Temperature", IRIS);
 	}
 
 	@Test
