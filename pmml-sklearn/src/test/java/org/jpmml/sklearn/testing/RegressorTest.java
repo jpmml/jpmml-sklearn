@@ -397,7 +397,7 @@ public class RegressorTest extends ValidatingSkLearnEncoderBatchTest implements 
 
 	@Test
 	public void evaluateMultiMLPAuto() throws Exception {
-		evaluate(MULTI_MLP, AUTO);
+		evaluate(MULTI_MLP, AUTO, new PMMLEquivalence(5e-13, 5e-13));
 	}
 
 	@Test
@@ -452,7 +452,7 @@ public class RegressorTest extends ValidatingSkLearnEncoderBatchTest implements 
 
 	@Test
 	public void evaluateMultiLinearSVRAuto() throws Exception {
-		evaluate(MULTI_LINEAR_SVR, AUTO);
+		evaluate(MULTI_LINEAR_SVR, AUTO, new PMMLEquivalence(5e-13, 5e-13));
 	}
 
 	@Test

@@ -8,6 +8,9 @@ import dill
 import joblib
 import os
 import pandas
+import warnings
+
+warnings.filterwarnings("ignore", message = "Using Python's built-in Regular Expressions")
 
 def load_csv(name):
 	return pandas.read_csv("csv/" + name + ".csv", na_values = ["N/A", "NA"])

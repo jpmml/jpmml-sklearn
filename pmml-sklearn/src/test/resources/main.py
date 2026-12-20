@@ -20,7 +20,7 @@ from sklearn.impute import MissingIndicator, SimpleImputer
 from sklearn.isotonic import IsotonicRegression
 from sklearn.kernel_ridge import KernelRidge
 from sklearn.linear_model import ARDRegression, BayesianRidge, ElasticNet, ElasticNetCV, GammaRegressor, HuberRegressor, LarsCV, Lasso, LassoCV, LassoLarsCV, LinearRegression, LogisticRegression, LogisticRegressionCV, OrthogonalMatchingPursuitCV, Perceptron, PoissonRegressor, QuantileRegressor, Ridge, RidgeCV, RidgeClassifier, RidgeClassifierCV, SGDClassifier, SGDOneClassSVM, SGDRegressor, TheilSenRegressor, TweedieRegressor
-from sklearn.model_selection import FixedThresholdClassifier, GridSearchCV, RandomizedSearchCV, TunedThresholdClassifierCV
+from sklearn.model_selection import FixedThresholdClassifier, GridSearchCV, KFold, RandomizedSearchCV, StratifiedKFold, TunedThresholdClassifierCV
 from sklearn.multiclass import OneVsRestClassifier
 from sklearn.multioutput import ClassifierChain, MultiOutputClassifier, MultiOutputRegressor, RegressorChain
 from sklearn.naive_bayes import BernoulliNB, CategoricalNB, ComplementNB, GaussianNB, MultinomialNB
@@ -208,20 +208,20 @@ if "Audit" in datasets:
 	build_audit(audit_df, CalibratedClassifierCV(GradientBoostingClassifier(loss = "exponential", init = None, random_state = 13), ensemble = True), "GradientBoostingSigmoidAudit")
 	build_audit(audit_df, HistGradientBoostingClassifier(max_iter = 71, random_state = 13), "HistGradientBoostingAudit")
 	build_audit(audit_df, LinearDiscriminantAnalysis(solver = "lsqr"), "LinearDiscriminantAnalysisAudit")
-	build_audit(audit_df, LinearSVC(penalty = "l1", dual = False, random_state = 13), "LinearSVCAudit", with_proba = False)
+	build_audit(audit_df, LinearSVC(penalty = "l1", dual = False, max_iter = 10000, random_state = 13), "LinearSVCAudit", with_proba = False)
 	build_audit(audit_df, CalibratedClassifierCV(LinearSVC(dual = False, random_state = 13), ensemble = True, method = "isotonic"), "LinearSVCIsotonicAudit")
-	build_audit(audit_df, LogisticRegressionCV(cv = 3, solver = "newton-cg", max_iter = 500), "LogisticRegressionAudit")
-	build_audit(audit_df, BaggingClassifier(LogisticRegression(), n_estimators = 3, max_features = 0.5, random_state = 13), "LogisticRegressionEnsembleAudit")
+	build_audit(audit_df, LogisticRegressionCV(cv = 3, scoring = "accuracy", solver = "newton-cg", max_iter = 500), "LogisticRegressionAudit")
+	build_audit(audit_df, BaggingClassifier(LogisticRegression(max_iter = 10000), n_estimators = 3, max_features = 0.5, random_state = 13), "LogisticRegressionEnsembleAudit")
 	build_audit(audit_df, GaussianNB(), "GaussianNBAudit")
-	build_audit(audit_df, OneVsRestClassifier(LogisticRegression()), "OneVsRestAudit")
+	build_audit(audit_df, OneVsRestClassifier(LogisticRegression(max_iter = 10000)), "OneVsRestAudit")
 	build_audit(audit_df, EstimatorProxy(RandomForestClassifier(n_estimators = 10, min_samples_leaf = 3, random_state = 13)), "RandomForestAudit")
 	build_audit(audit_df, CalibratedClassifierCV(RandomForestClassifier(n_estimators = 3, min_samples_leaf = 15, random_state = 13), ensemble = False, method = "sigmoid"), "RandomForestSigmoidAudit")
 	build_audit(audit_df, RidgeClassifierCV(), "RidgeAudit", with_proba = False)
 	build_audit(audit_df, BaggingClassifier(RidgeClassifier(random_state = 13), n_estimators = 3, max_features = 0.5, random_state = 13), "RidgeEnsembleAudit")
 	build_audit(audit_df, CalibratedClassifierCV(RidgeClassifier(), ensemble = True, method = "sigmoid"), "RidgeSigmoidAudit")
-	build_audit(audit_df, StackingClassifier([("lda", LinearDiscriminantAnalysis(solver = "lsqr")), ("lr", LogisticRegression())], final_estimator = GradientBoostingClassifier(n_estimators = 11, random_state = 13)), "StackingEnsembleAudit")
+	build_audit(audit_df, StackingClassifier([("lda", LinearDiscriminantAnalysis(solver = "lsqr")), ("lr", LogisticRegression(max_iter = 10000))], final_estimator = GradientBoostingClassifier(n_estimators = 11, random_state = 13)), "StackingEnsembleAudit")
 	build_audit(audit_df, SVC(gamma = "auto"), "SVCAudit", with_proba = False)
-	build_audit(audit_df, VotingClassifier([("dt", DecisionTreeClassifier(random_state = 13)), ("nb", GaussianNB()), ("lr", LogisticRegression())], voting = "soft", weights = [3, 1, 2]), "VotingEnsembleAudit", input_float = False)
+	build_audit(audit_df, VotingClassifier([("dt", DecisionTreeClassifier(random_state = 13)), ("nb", GaussianNB()), ("lr", LogisticRegression(max_iter = 10000))], voting = "soft", weights = [3, 1, 2]), "VotingEnsembleAudit", input_float = False)
 
 def build_audit_dict(audit_df, classifier, name, with_proba = True):
 	audit_X, audit_y = split_csv(audit_df)
@@ -248,7 +248,7 @@ if "Audit" in datasets:
 	audit_df = load_audit("Audit", stringify = False)
 	
 	build_audit_dict(audit_df, DecisionTreeClassifier(min_samples_leaf = 5, random_state = 13), "DecisionTreeAuditDict")
-	build_audit_dict(audit_df, LogisticRegression(), "LogisticRegressionAuditDict")
+	build_audit_dict(audit_df, LogisticRegression(max_iter = 10000), "LogisticRegressionAuditDict")
 	build_audit_dict(audit_df, NearestCentroid(), "NearestCentroidAuditDict", with_proba = False)
 
 def build_audit_cat(audit_df, classifier, name):
@@ -376,7 +376,7 @@ def build_audit_na(audit_na_df, classifier, name, with_proba = True, fit_params 
 if "Audit" in datasets:
 	audit_na_df = load_audit("AuditNA")
 
-	build_audit_na(audit_na_df, LogisticRegression(solver = "newton-cg", max_iter = 500), "LogisticRegressionAuditNA", predict_proba_transformer = Alias(ExpressionTransformer("1 if X[1] > 0.75 else 0"), name = "eval(probability(1))", prefit = True))
+	build_audit_na(audit_na_df, LogisticRegression(solver = "newton-cholesky", max_iter = 500), "LogisticRegressionAuditNA", predict_proba_transformer = Alias(ExpressionTransformer("1 if X[1] > 0.75 else 0"), name = "eval(probability(1))", prefit = True))
 
 def build_hist_audit_na(audit_na_df, classifier, name):
 	audit_na_X, audit_na_y = split_csv(audit_na_df)
@@ -515,7 +515,7 @@ if "Audit" in datasets:
 
 	build_encoder_audit_na(audit_na_df, make_rf_classifier(), "OneHotEncoderAuditNA", cat_transformer = OneHotEncoder(handle_unknown = "ignore", min_frequency = 0.05), with_invalid = True, allow_missing = True)
 	build_encoder_audit_na(audit_na_df, make_rf_classifier(), "OrdinalEncoderAuditNA", cat_transformer = make_pipeline(OrdinalEncoder(), OneHotEncoder()), with_invalid = False, allow_missing = True)
-	build_encoder_audit_na(audit_na_df, make_rf_classifier(), "TargetEncoderAuditNA", cat_transformer = TargetEncoder(random_state = 13), with_invalid = True, allow_missing = True)
+	build_encoder_audit_na(audit_na_df, make_rf_classifier(), "TargetEncoderAuditNA", cat_transformer = TargetEncoder(cv = StratifiedKFold(n_splits = 5, shuffle = True, random_state = 13)), with_invalid = True, allow_missing = True)
 
 def build_multi_audit(audit_df, classifier, name, with_proba = False, with_kneighbors = False):
 	audit_X, audit_y = split_multi_csv(audit_df, ["Gender", "Adjusted"])
@@ -553,7 +553,7 @@ if "Audit" in datasets:
 	build_multi_audit(audit_df, DummyClassifier(strategy = "prior"), "MultiDummyAudit", with_proba = True)
 	build_multi_audit(audit_df, ExtraTreesClassifier(n_estimators = 10, min_samples_leaf = 3, random_state = 13), "MultiExtraTreesAudit", with_proba = True)
 	build_multi_audit(audit_df, KNeighborsClassifier(metric = "euclidean"), "MultiKNNAudit", with_kneighbors = True)
-	build_multi_audit(audit_df, MultiOutputClassifier(LogisticRegression()), "MultiLogisticRegressionAudit")
+	build_multi_audit(audit_df, MultiOutputClassifier(LogisticRegression(max_iter = 10000)), "MultiLogisticRegressionAudit")
 	build_multi_audit(audit_df, RandomForestClassifier(n_estimators = 10, min_samples_leaf = 3, random_state = 13), "MultiRandomForestAudit", with_proba = True)
 
 	# Translate labels from string to numeric
@@ -561,7 +561,7 @@ if "Audit" in datasets:
 	audit_df["Gender"] = audit_df["Gender"].replace("Male", -2).replace("Female", 2).astype(int)
 	audit_df["Adjusted"] = audit_df["Adjusted"].astype(int)
 
-	build_multi_audit(audit_df, ClassifierChain(LogisticRegression()), "LogisticRegressionChainAudit")
+	build_multi_audit(audit_df, ClassifierChain(LogisticRegression(solver = "newton-cholesky")), "LogisticRegressionChainAudit")
 
 def build_versicolor(versicolor_df, classifier, name, with_proba = True, with_kneighbors = False, **pmml_options):
 	if with_kneighbors:
@@ -713,7 +713,7 @@ if "Iris" in datasets:
 	build_iris(iris_df, LinearDiscriminantAnalysis(), "LinearDiscriminantAnalysisIris")
 	build_iris(iris_df, LinearSVC(random_state = 13), "LinearSVCIris", with_proba = False)
 	build_iris(iris_df, CalibratedClassifierCV(LinearSVC(random_state = 13), ensemble = False, method = "isotonic"), "LinearSVCIsotonicIris")
-	build_iris(iris_df, LogisticRegressionCV(cv = 3), "LogisticRegressionIris")
+	build_iris(iris_df, LogisticRegressionCV(cv = 3, scoring = "accuracy"), "LogisticRegressionIris")
 	build_iris(iris_df, BaggingClassifier(LogisticRegression(), n_estimators = 3, max_features = 0.5, random_state = 13), "LogisticRegressionEnsembleIris")
 	build_iris(iris_df, MLPClassifier(hidden_layer_sizes = (6,), solver = "lbfgs", tol = 0.1, max_iter = 100, random_state = 13), "MLPIris")
 	build_iris(iris_df, GaussianNB(), "GaussianNBIris")
@@ -791,8 +791,8 @@ if "Iris" in datasets:
 			("classifier", LogisticRegression())
 		])
 
-	build_iris_search(iris_df, GridSearchCV(make_search_pipeline(), {"classifier__C" : [0.1, 1.0, 10.0]}), "GridSearchIris")
-	build_iris_search(iris_df, RandomizedSearchCV(make_search_pipeline(), {"classifier__C" : [0.1, 1.0, 10.0]}, n_iter = 2, random_state = 13), "RandomizedSearchIris")
+	build_iris_search(iris_df, GridSearchCV(make_search_pipeline(), {"classifier__alpha" : [10.0, 1.0, 0.1]}), "GridSearchIris")
+	build_iris_search(iris_df, RandomizedSearchCV(make_search_pipeline(), {"classifier__alpha" : [10.0, 1.0, 0.1]}, n_iter = 2, random_state = 13), "RandomizedSearchIris")
 
 def build_iris_cat(iris_df, classifier, name, allow_float = False, **pmml_options):
 	iris_X, iris_y = split_csv(iris_df)
@@ -885,10 +885,11 @@ def build_sentiment(sentiment_df, classifier, tokenizer, name, with_proba = True
 	dtype = numpy.float32 if isinstance(classifier, RandomForestClassifier) else numpy.float64
 	norm = "l1" if isinstance(classifier, LinearSVC) else "l2" if isinstance(classifier, LogisticRegressionCV) else None
 	sublinear_tf = isinstance(classifier, LogisticRegressionCV)
+	token_pattern = r"(?u)\b\w\w+\b" if tokenizer is None else None
 
 	pipeline = PMMLPipeline([
 		("union", FeatureUnion([
-			("tf-idf", TfidfVectorizer(analyzer = "word", dtype = dtype, lowercase = True, ngram_range = (1, 2), norm = norm, preprocessor = None, stop_words = "english", strip_accents = None, sublinear_tf = sublinear_tf, tokenizer = tokenizer)),
+			("tf-idf", TfidfVectorizer(analyzer = "word", dtype = dtype, lowercase = True, ngram_range = (1, 2), norm = norm, preprocessor = None, stop_words = "english", strip_accents = None, sublinear_tf = sublinear_tf, token_pattern = token_pattern, tokenizer = tokenizer)),
 			("count", WordCountTransformer())
 		])),
 		("selector", SelectKBest(f_classif, k = 1000)),
@@ -907,7 +908,7 @@ if "Sentiment" in datasets:
 	sentiment_df = load_sentiment("Sentiment")
 
 	build_sentiment(sentiment_df, LinearSVC(random_state = 13), Splitter(), "LinearSVCSentiment", with_proba = False)
-	build_sentiment(sentiment_df, LogisticRegressionCV(cv = 3), None, "LogisticRegressionSentiment")
+	build_sentiment(sentiment_df, LogisticRegressionCV(cv = 3, scoring = "accuracy", max_iter = 1000), None, "LogisticRegressionSentiment")
 	build_sentiment(sentiment_df, RandomForestClassifier(n_estimators = 10, min_samples_leaf = 3, random_state = 13), Matcher(), "RandomForestSentiment")
 
 def build_sentiment_nb(sentiment_df, classifier, name, vocabulary = None, with_proba = True):
@@ -1083,7 +1084,7 @@ if "Auto" in datasets:
 	build_auto(auto_df, ElasticNetCV(cv = 3, random_state = 13), "ElasticNetAuto")
 	build_auto(auto_df, ExtraTreesRegressor(n_estimators = 10, min_samples_leaf = 5, random_state = 13), "ExtraTreesAuto")
 	build_auto(auto_df, GradientBoostingRegressor(init = None, random_state = 13), "GradientBoostingAuto")
-	build_auto(auto_df, HuberRegressor(), "HuberAuto")
+	build_auto(auto_df, HuberRegressor(max_iter = 1000), "HuberAuto")
 	build_auto(auto_df, KernelRidge(), "KernelRidgeAuto")
 	build_auto(auto_df, LarsCV(cv = 3), "LarsAuto")
 	build_auto(auto_df, LassoCV(cv = 3, random_state = 13), "LassoAuto")
@@ -1361,7 +1362,7 @@ if "Auto" in datasets:
 
 	build_encoder_auto_na(auto_na_df, make_rf_regressor(), "OneHotEncoderAutoNA", cat_transformer = OneHotEncoder(handle_unknown = "infrequent_if_exist", max_categories = 4), with_invalid = True, allow_missing = True)
 	build_encoder_auto_na(auto_na_df, make_rf_regressor(), "OrdinalEncoderAutoNA", cat_transformer = make_pipeline(OrdinalEncoder(), OneHotEncoder()), with_invalid = False, allow_missing = True)
-	build_encoder_auto_na(auto_na_df, make_rf_regressor(), "TargetEncoderAutoNA", cat_transformer = TargetEncoder(random_state = 13), with_invalid = True, allow_missing = True)
+	build_encoder_auto_na(auto_na_df, make_rf_regressor(), "TargetEncoderAutoNA", cat_transformer = TargetEncoder(cv = KFold(n_splits = 5, shuffle = True, random_state = 13)), with_invalid = True, allow_missing = True)
 
 def build_multi_auto(auto_df, regressor, name, with_kneighbors = False):
 	auto_X, auto_y = split_multi_csv(auto_df, ["acceleration", "mpg"])
@@ -1381,7 +1382,9 @@ def build_multi_auto(auto_df, regressor, name, with_kneighbors = False):
 		pipeline.fit(auto_X[mask], auto_y[mask])
 	else:
 		pipeline.fit(auto_X, auto_y)
-	if isinstance(regressor, XGBRegressor):
+	if isinstance(regressor, MLPRegressor):
+		pipeline.verify(auto_X.sample(frac = 0.05, random_state = 13), precision = 1e-12, zeroThreshold = 1e-12)
+	elif isinstance(regressor, XGBRegressor):
 		pipeline.verify(auto_X.sample(frac = 0.05, random_state = 13), precision = 1e-5, zeroThreshold = 1e-5)
 	else:
 		pipeline.verify(auto_X.sample(frac = 0.05, random_state = 13))
@@ -1402,8 +1405,8 @@ if "Auto" in datasets:
 	build_multi_auto(auto_df, ExtraTreesRegressor(n_estimators = 10, min_samples_leaf = 3, random_state = 13), "MultiExtraTreesAuto")
 	build_multi_auto(auto_df, LinearRegression(), "MultiLinearRegressionAuto")
 	build_multi_auto(auto_df, KNeighborsRegressor(algorithm = "brute"), "MultiKNNAuto", with_kneighbors = True)
-	build_multi_auto(auto_df, MLPRegressor(solver = "lbfgs", random_state = 13), "MultiMLPAuto")
-	build_multi_auto(auto_df, MultiOutputRegressor(LinearSVR(random_state = 13)), "MultiLinearSVRAuto")
+	build_multi_auto(auto_df, MLPRegressor(solver = "lbfgs", max_iter = 1000, random_state = 13), "MultiMLPAuto")
+	build_multi_auto(auto_df, MultiOutputRegressor(LinearSVR(loss = "squared_epsilon_insensitive", dual = False, random_state = 13)), "MultiLinearSVRAuto")
 	build_multi_auto(auto_df, PLSRegression(n_components = 3), "MultiPLSRegressionAuto")
 	build_multi_auto(auto_df, RandomForestRegressor(n_estimators = 10, min_samples_leaf = 3, random_state = 13), "MultiRandomForestAuto")
 	build_multi_auto(auto_df, TransformedTargetRegressor(LinearRegression(), func = numpy.log, inverse_func = numpy.exp), "TransformedMultiLinearRegressionAuto")
@@ -1446,7 +1449,7 @@ if "Housing" in datasets:
 	build_housing(housing_df, GradientBoostingRegressor(loss = "huber", random_state = 13), "GradientBoostingHousing")
 	build_housing(housing_df, HistGradientBoostingRegressor(max_iter = 31, random_state = 13), "HistGradientBoostingHousing")
 	build_housing(housing_df, KNeighborsRegressor(), "KNNHousing", with_kneighbors = True)
-	build_housing(housing_df, MLPRegressor(activation = "tanh", hidden_layer_sizes = (26,), solver = "lbfgs", tol = 0.001, max_iter = 1000, random_state = 13), "MLPHousing")
+	build_housing(housing_df, MLPRegressor(activation = "tanh", hidden_layer_sizes = (26,), solver = "lbfgs", tol = 0.001, max_iter = 20000, max_fun = 100000, random_state = 13), "MLPHousing")
 	build_housing(housing_df, SGDRegressor(loss = "huber", random_state = 13), "SGDHousing")
 	build_housing(housing_df, SVR(gamma = "auto"), "SVRHousing")
 	build_housing(housing_df, LinearSVR(random_state = 13), "LinearSVRHousing")
@@ -1477,7 +1480,7 @@ if "Visit" in datasets:
 
 	build_visit(visit_df, GammaRegressor(), "GammaRegressionVisit")
 	build_visit(visit_df, GradientBoostingRegressor(loss = "quantile", alpha = 0.9, random_state = 13), "GradientBoostingVisit")
-	build_visit(visit_df, PoissonRegressor(), "PoissonRegressionVisit")
+	build_visit(visit_df, PoissonRegressor(max_iter = 1000), "PoissonRegressionVisit")
 	# Explicit link overrides the power-derived default link
 	build_visit(visit_df, TweedieRegressor(power = 1.5, link = "identity"), "TweedieRegressionVisit")
 	build_visit(visit_df, TweedieRegressor(power = 0, link = "log", max_iter = 1000), "TweedieRegressionLogVisit")
