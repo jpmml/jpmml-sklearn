@@ -283,6 +283,35 @@ if "Audit" in datasets:
 
 	build_audit_cat(audit_df, HistGradientBoostingClassifier(max_iter = 11, categorical_features = ["Age"], random_state = 13), "HistGradientBoostingAuditCat")
 
+def build_audit_dtype(audit_df, classifier, name):
+	audit_X, audit_y = split_csv(audit_df)
+
+	pipeline = PMMLPipeline([
+		("classifier", classifier)
+	])
+	pipeline.fit(audit_X, audit_y)
+	pipeline.verify(audit_X.sample(frac = 0.05, random_state = 13))
+	store_pkl(pipeline, name)
+
+	adjusted = DataFrame(pipeline.predict(audit_X), columns = ["Adjusted"])
+	adjusted_proba = DataFrame(pipeline.predict_proba(audit_X), columns = ["probability(0)", "probability(1)"])
+	adjusted = pandas.concat((adjusted, adjusted_proba), axis = 1)
+	store_csv(adjusted, name)
+
+if "Audit" in datasets:
+	audit_df = load_audit("Audit", stringify = False)
+
+	cat_cols = ["Employment", "Education", "Marital", "Occupation", "Gender"]
+
+	audit_object_df = audit_df.drop(columns = ["Deductions"])
+	audit_object_df[cat_cols] = audit_object_df[cat_cols].astype(object)
+
+	build_audit_dtype(audit_object_df, DecisionTreeClassifier(categorical_features = cat_cols, min_samples_leaf = 5, random_state = 13), "DecisionTreeAuditCat")
+
+	cat_mask = [column in (cat_cols + ["Deductions"]) for column in audit_df.columns if column != "Adjusted"]
+
+	build_audit_dtype(audit_df, RandomForestClassifier(n_estimators = 5, categorical_features = cat_mask, min_samples_leaf = 5, random_state = 13), "RandomForestAuditCat")
+
 def build_audit_na(audit_na_df, classifier, name, with_proba = True, fit_params = {}, predict_params = {}, predict_proba_params = {}, predict_transformer = None, predict_proba_transformer = None, **pmml_options):
 	audit_na_X, audit_na_y = split_csv(audit_na_df)
 
@@ -533,7 +562,7 @@ def build_versicolor(versicolor_df, classifier, name, with_proba = True, with_kn
 	transformer = ColumnTransformer([
 		("continuous_columns", Pipeline([
 			("domain", ContinuousDomain(with_statistics = True)),
-			("scaler", MultiAlias(scaler, names = ["scaler(" + col + ")" for col in versicolor_X.columns.values]))
+			("scaler", MultiAlias(scaler, names = ["scaler(" + column + ")" for column in versicolor_X.columns.values]))
 		]), versicolor_X.columns.values)
 	])
 	pipeline = Pipeline([
@@ -1058,6 +1087,37 @@ if "Auto" in datasets:
 if "Auto" in datasets:
 	build_auto(auto_df, TransformedTargetRegressor(DecisionTreeRegressor(random_state = 13)), "TransformedDecisionTreeAuto")
 	build_auto(auto_df, TransformedTargetRegressor(LinearRegression(), func = numpy.log, inverse_func = numpy.exp), "TransformedLinearRegressionAuto")
+
+def build_auto_dtype(auto_df, regressor, name):
+	auto_X, auto_y = split_csv(auto_df)
+
+	pipeline = PMMLPipeline([
+		("regressor", regressor)
+	])
+	pipeline.fit(auto_X, auto_y)
+	pipeline.verify(auto_X.sample(frac = 0.05, random_state = 13))
+	store_pkl(pipeline, name)
+
+	mpg = DataFrame(pipeline.predict(auto_X), columns = ["mpg"])
+	store_csv(mpg, name)
+
+if "Auto" in datasets:
+	auto_df = load_auto("Auto")
+
+	cat_cols = ["cylinders", "model_year", "origin"]
+
+	auto_df[cat_cols] = auto_df[cat_cols].astype(int)
+
+	auto_category_df = auto_df.copy()
+	auto_category_df["cylinders"] = auto_category_df["cylinders"].astype(CategoricalDtype(ordered = True))
+	auto_category_df["model_year"] = auto_category_df["model_year"].astype(CategoricalDtype(ordered = True))
+	auto_category_df["origin"] = auto_category_df["origin"].astype("category")
+
+	build_auto_dtype(auto_category_df, DecisionTreeRegressor(categorical_features = "from_dtype", min_samples_leaf = 5, random_state = 13), "DecisionTreeAutoCat")
+
+	cat_indices = [auto_df.columns.get_loc(column) for column in cat_cols]
+
+	build_auto_dtype(auto_df, RandomForestRegressor(n_estimators = 5, categorical_features = cat_indices, min_samples_leaf = 5, random_state = 13), "RandomForestAutoCat")
 
 def build_hist_auto(auto_df, regressor, name):
 	auto_X, auto_y = split_csv(auto_df)

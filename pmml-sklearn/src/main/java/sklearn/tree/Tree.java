@@ -18,6 +18,8 @@
  */
 package sklearn.tree;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.List;
 
@@ -77,6 +79,29 @@ public class Tree extends CythonObject {
 		return Ints.toArray(getNodeAttribute("split_kind"));
 	}
 
+	public long[] getLeftCatBitset(){
+		List<byte[]> leftCatBitsets = (List)getArray("nodes", "left_cat_bitset");
+
+		long[] result = new long[leftCatBitsets.size() * 8];
+
+		for(int i = 0; i < leftCatBitsets.size(); i++){
+			byte[] leftCatBitset = leftCatBitsets.get(i);
+
+			ByteBuffer buffer = ByteBuffer.wrap(leftCatBitset)
+				.order(ByteOrder.LITTLE_ENDIAN);
+
+			for(int j = 0; j < 8; j++){
+				result[i * 8 + j] = Integer.toUnsignedLong(buffer.getInt());
+			}
+		}
+
+		return result;
+	}
+
+	public int[] getNumberOfCategories(){
+		return Ints.toArray(getNumberArray("n_categories"));
+	}
+
 	public double[] getValues(){
 		return Doubles.toArray(getNumberArray("values"));
 	}
@@ -91,6 +116,7 @@ public class Tree extends CythonObject {
 
 	public static final int SPLIT_LEAF = -1;
 	public static final int SPLIT_NUMERIC = 0;
+	public static final int SPLIT_CATEGORICAL_BITSET = 1;
 
 	private static final String[] INIT_ATTRIBUTES_V0_15 = {
 		"n_features",

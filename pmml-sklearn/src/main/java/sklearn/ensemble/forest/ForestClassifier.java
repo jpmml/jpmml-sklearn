@@ -33,11 +33,13 @@ import org.jpmml.converter.Schema;
 import sklearn.HasEstimatorEnsemble;
 import sklearn.HasMultiApplyField;
 import sklearn.SkLearnClassifier;
+import sklearn.preprocessing.OrdinalEncoder;
+import sklearn.tree.HasCategoricalEncoder;
 import sklearn.tree.HasTreeOptions;
 import sklearn.tree.TreeClassifier;
 import sklearn.tree.TreeUtil;
 
-public class ForestClassifier extends SkLearnClassifier implements HasEstimatorEnsemble<TreeClassifier>, HasMultiApplyField, HasTreeOptions {
+public class ForestClassifier extends SkLearnClassifier implements HasCategoricalEncoder, HasEstimatorEnsemble<TreeClassifier>, HasMultiApplyField, HasTreeOptions {
 
 	public ForestClassifier(String module, String name){
 		super(module, name);
@@ -97,5 +99,15 @@ public class ForestClassifier extends SkLearnClassifier implements HasEstimatorE
 	@Override
 	public List<TreeClassifier> getEstimators(){
 		return getEstimatorList("estimators_", TreeClassifier.class);
+	}
+
+	@Override
+	public List<Boolean> getIsCategorical(){
+		return getBooleanArray("is_categorical_");
+	}
+
+	@Override
+	public OrdinalEncoder getCategoricalEncoder(){
+		return getOptional("_categorical_encoder", OrdinalEncoder.class);
 	}
 }

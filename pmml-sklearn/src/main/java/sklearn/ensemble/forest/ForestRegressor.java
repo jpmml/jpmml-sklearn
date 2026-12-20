@@ -31,11 +31,13 @@ import org.jpmml.converter.Schema;
 import sklearn.HasEstimatorEnsemble;
 import sklearn.HasMultiApplyField;
 import sklearn.SkLearnRegressor;
+import sklearn.preprocessing.OrdinalEncoder;
+import sklearn.tree.HasCategoricalEncoder;
 import sklearn.tree.HasTreeOptions;
 import sklearn.tree.TreeRegressor;
 import sklearn.tree.TreeUtil;
 
-public class ForestRegressor extends SkLearnRegressor implements HasEstimatorEnsemble<TreeRegressor>, HasMultiApplyField, HasTreeOptions {
+public class ForestRegressor extends SkLearnRegressor implements HasCategoricalEncoder, HasEstimatorEnsemble<TreeRegressor>, HasMultiApplyField, HasTreeOptions {
 
 	public ForestRegressor(String module, String name){
 		super(module, name);
@@ -74,5 +76,15 @@ public class ForestRegressor extends SkLearnRegressor implements HasEstimatorEns
 	@Override
 	public List<TreeRegressor> getEstimators(){
 		return getEstimatorList("estimators_", TreeRegressor.class);
+	}
+
+	@Override
+	public List<Boolean> getIsCategorical(){
+		return getBooleanArray("is_categorical_");
+	}
+
+	@Override
+	public OrdinalEncoder getCategoricalEncoder(){
+		return getOptional("_categorical_encoder", OrdinalEncoder.class);
 	}
 }

@@ -18,6 +18,8 @@
  */
 package sklearn.tree;
 
+import java.util.List;
+
 import org.dmg.pmml.DataType;
 import org.dmg.pmml.MiningFunction;
 import org.dmg.pmml.Model;
@@ -30,8 +32,9 @@ import org.jpmml.converter.PredicateManager;
 import org.jpmml.converter.Schema;
 import sklearn.HasApplyField;
 import sklearn.SkLearnClassifier;
+import sklearn.preprocessing.OrdinalEncoder;
 
-public class TreeClassifier extends SkLearnClassifier implements HasApplyField, HasTree, HasTreeOptions {
+public class TreeClassifier extends SkLearnClassifier implements HasApplyField, HasCategoricalEncoder, HasTree, HasTreeOptions {
 
 	public TreeClassifier(String module, String name){
 		super(module, name);
@@ -98,5 +101,15 @@ public class TreeClassifier extends SkLearnClassifier implements HasApplyField, 
 	@Override
 	public boolean hasMissingValueSupport(){
 		return TreeUtil.hasMissingValueSupport(this);
+	}
+
+	@Override
+	public List<Boolean> getIsCategorical(){
+		return getBooleanArray("is_categorical_");
+	}
+
+	@Override
+	public OrdinalEncoder getCategoricalEncoder(){
+		return getOptional("_categorical_encoder", OrdinalEncoder.class);
 	}
 }

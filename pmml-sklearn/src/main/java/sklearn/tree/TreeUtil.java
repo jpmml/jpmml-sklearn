@@ -34,6 +34,7 @@ import java.util.stream.Collectors;
 import com.google.common.primitives.Doubles;
 import numpy.core.ScalarUtil;
 import org.dmg.pmml.DataType;
+import org.dmg.pmml.False;
 import org.dmg.pmml.Field;
 import org.dmg.pmml.HasExtensions;
 import org.dmg.pmml.MiningFunction;
@@ -61,9 +62,11 @@ import org.jpmml.converter.CategoricalLabel;
 import org.jpmml.converter.CategoryManager;
 import org.jpmml.converter.ContinuousFeature;
 import org.jpmml.converter.ConversionException;
+import org.jpmml.converter.DiscreteFeature;
 import org.jpmml.converter.ExceptionUtil;
 import org.jpmml.converter.Feature;
 import org.jpmml.converter.FloatUtil;
+import org.jpmml.converter.Label;
 import org.jpmml.converter.MissingValueFeature;
 import org.jpmml.converter.ModelTransformer;
 import org.jpmml.converter.ModelUtil;
@@ -73,6 +76,7 @@ import org.jpmml.converter.PredicateManager;
 import org.jpmml.converter.Schema;
 import org.jpmml.converter.ThresholdFeature;
 import org.jpmml.converter.ThresholdFeatureUtil;
+import org.jpmml.converter.UnsupportedFeatureException;
 import org.jpmml.converter.ValueUtil;
 import org.jpmml.converter.tree.TreeModelTransformerBuilder;
 import org.jpmml.converter.tree.visitors.TreeModelTransformer;
@@ -80,6 +84,7 @@ import org.jpmml.converter.visitors.AbstractExtender;
 import org.jpmml.model.UnsupportedElementException;
 import org.jpmml.model.visitors.AbstractVisitor;
 import org.jpmml.python.ClassDictUtil;
+import org.jpmml.sklearn.SkLearnEncoder;
 import org.jpmml.sklearn.SkLearnException;
 import sklearn.Estimator;
 import sklearn.EstimatorCastException;
@@ -87,8 +92,10 @@ import sklearn.HasApplyField;
 import sklearn.HasEstimator;
 import sklearn.HasEstimatorEnsemble;
 import sklearn.HasMultiApplyField;
+import sklearn.Step;
 import sklearn.StepUtil;
 import sklearn.VersionUtil;
+import sklearn.preprocessing.OrdinalEncoder;
 
 public class TreeUtil {
 
@@ -151,23 +158,18 @@ public class TreeUtil {
 		int[] missingGoToLeft = hasMissingValueSupport ? tree.getMissingGoToLeft() : null;
 		double[] weightedNodeSamples = (miningFunction == MiningFunction.CLASSIFICATION) ? tree.getWeightedNodeSamples() : null;
 
+		int[] splitKinds = null;
+		long[] leftCatBitsets = null;
+		int[] numberOfCategories = null;
+
 		// SkLearn 1.10+
 		if(tree.hasattr("n_categories")){
-			int[] splitKinds = tree.getSplitKind();
-
-			for(int splitKind : splitKinds){
-
-				switch(splitKind){
-					case Tree.SPLIT_LEAF:
-					case Tree.SPLIT_NUMERIC:
-						break;
-					default:
-						throw new SkLearnException("Categorical splits are not supported");
-				}
-			}
+			splitKinds = tree.getSplitKind();
+			leftCatBitsets = tree.getLeftCatBitset();
+			numberOfCategories = tree.getNumberOfCategories();
 		}
 
-		Node root = encodeNode(0, True.INSTANCE, miningFunction, numberOfOutputs, leftChildren, rightChildren, features, thresholds, values, missingGoToLeft, weightedNodeSamples, new CategoryManager(), predicateManager, payloadManager, schema);
+		Node root = encodeNode(0, True.INSTANCE, miningFunction, numberOfOutputs, leftChildren, rightChildren, features, thresholds, splitKinds, leftCatBitsets, numberOfCategories, values, missingGoToLeft, weightedNodeSamples, new CategoryManager(), predicateManager, payloadManager, schema);
 
 		TreeModel treeModel = new TreeModel(miningFunction, ModelUtil.createMiningSchema(schema), root)
 			.setMissingValueStrategy(hasMissingValueSupport ? TreeModel.MissingValueStrategy.DEFAULT_CHILD : TreeModel.MissingValueStrategy.NULL_PREDICTION)
@@ -179,7 +181,7 @@ public class TreeUtil {
 	}
 
 	static
-	private Node encodeNode(int index, Predicate predicate, MiningFunction miningFunction, int numberOfOutputs, int[] leftChildren, int[] rightChildren, int[] features, double[] thresholds, double[] values, int[] missingGoToLeft, double[] weightedNodeSamples, CategoryManager categoryManager, PredicateManager predicateManager, PayloadManager payloadManager, Schema schema){
+	private Node encodeNode(int index, Predicate predicate, MiningFunction miningFunction, int numberOfOutputs, int[] leftChildren, int[] rightChildren, int[] features, double[] thresholds, int[] splitKinds, long[] leftCatBitsets, int[] numberOfCategories, double[] values, int[] missingGoToLeft, double[] weightedNodeSamples, CategoryManager categoryManager, PredicateManager predicateManager, PayloadManager payloadManager, Schema schema){
 		Integer id = Integer.valueOf(index);
 
 		int featureIndex = features[index];
@@ -187,8 +189,6 @@ public class TreeUtil {
 		// A non-leaf (binary split) node
 		if(featureIndex >= 0){
 			Feature feature = schema.getFeature(featureIndex);
-
-			double threshold = thresholds[index];
 
 			CategoryManager leftCategoryManager = categoryManager;
 			CategoryManager rightCategoryManager = categoryManager;
@@ -200,90 +200,158 @@ public class TreeUtil {
 
 			if(missingGoToLeft != null){
 				defaultLeft = (missingGoToLeft[index] == 1);
-			} // End if
+			}
 
-			if(feature instanceof BinaryFeature){
-				BinaryFeature binaryFeature = (BinaryFeature)feature;
+			int splitKind = (splitKinds != null) ? splitKinds[index] : Tree.SPLIT_NUMERIC;
 
-				if(threshold < 0 || threshold > 1){
-					throw new SkLearnException("Expected [0, 1] range threshold value, got " + threshold);
-				}
+			if(splitKind == Tree.SPLIT_CATEGORICAL_BITSET){
 
-				Object value = binaryFeature.getValue();
+				if(feature instanceof DiscreteFeature){
+					DiscreteFeature discreteFeature = (DiscreteFeature)feature;
 
-				leftPredicate = predicateManager.createSimplePredicate(binaryFeature, SimplePredicate.Operator.NOT_EQUAL, value);
-				rightPredicate = predicateManager.createSimplePredicate(binaryFeature, SimplePredicate.Operator.EQUAL, value);
+					String name = discreteFeature.getName();
 
-				// XXX
-				if(missingGoToLeft != null){
-					defaultLeft = Boolean.TRUE;
-				}
-			} else
+					if(discreteFeature.size() != numberOfCategories[featureIndex]){
+						throw new SkLearnException("Expected " + numberOfCategories[featureIndex] + " categories, got " + discreteFeature.size());
+					}
 
-			if(feature instanceof MissingValueFeature){
-				MissingValueFeature missingValueFeature = (MissingValueFeature)feature;
+					java.util.function.Predicate<Object> valueFilter = categoryManager.getValueFilter(name);
 
-				if(threshold != 0.5d){
-					throw new SkLearnException("Expected 0.5 threshold value, got " + threshold);
-				}
+					List<Object> leftValues = new ArrayList<>();
+					List<Object> rightValues = new ArrayList<>();
 
-				leftPredicate = predicateManager.createSimplePredicate(missingValueFeature, SimplePredicate.Operator.IS_NOT_MISSING, null);
-				rightPredicate = predicateManager.createSimplePredicate(missingValueFeature, SimplePredicate.Operator.IS_MISSING, null);
-			} else
+					for(int i = 0; i < discreteFeature.size(); i++){
+						Object value = discreteFeature.getValue(i);
 
-			if(feature instanceof ThresholdFeature){
-				ThresholdFeature thresholdFeature = (ThresholdFeature)feature;
+						if(!valueFilter.test(value)){
+							continue;
+						}
 
-				String name = thresholdFeature.getName();
+						long word = leftCatBitsets[index * 8 + (i / 32)];
+						if(((word >>> (i % 32)) & 1L) == 1L){
+							leftValues.add(value);
+						} else
 
-				Object missingValue = thresholdFeature.getMissingValue();
+						{
+							rightValues.add(value);
+						}
+					}
 
-				java.util.function.Predicate<Object> valueFilter = categoryManager.getValueFilter(name);
+					leftCategoryManager = categoryManager.fork(name, leftValues);
+					rightCategoryManager = categoryManager.fork(name, rightValues);
 
-				if(!ValueUtil.isNaN(missingValue)){
-					valueFilter = valueFilter.and(value -> !ValueUtil.isNaN(value));
-				}
+					if(!leftValues.isEmpty()){
+						leftPredicate = predicateManager.createPredicate(discreteFeature, leftValues);
+					} else
 
-				float floatThreshold = toFloatThreshold(threshold);
+					{
+						leftPredicate = False.INSTANCE;
+					} // End if
 
-				List<Object> leftValues = thresholdFeature.getValues((Number value) -> (value.floatValue() <= floatThreshold)).stream()
-					.filter(valueFilter)
-					.collect(Collectors.toList());
+					if(!rightValues.isEmpty()){
+						rightPredicate = predicateManager.createPredicate(discreteFeature, rightValues);
+					} else
 
-				List<Object> rightValues = thresholdFeature.getValues((Number value) -> (value.floatValue() > floatThreshold)).stream()
-					.filter(valueFilter)
-					.collect(Collectors.toList());
-
-				leftCategoryManager = leftCategoryManager.fork(name, leftValues);
-				rightCategoryManager = rightCategoryManager.fork(name, rightValues);
-
-				leftPredicate = ThresholdFeatureUtil.createPredicate(thresholdFeature, leftValues, missingValue, predicateManager);
-				rightPredicate = ThresholdFeatureUtil.createPredicate(thresholdFeature, rightValues, missingValue, predicateManager);
-			} else
-
-			{
-				ContinuousFeature continuousFeature = feature.toContinuousFeature(DataType.FLOAT);
-
-				Object value;
-
-				// Happens when missing values are allowed
-				if(threshold == Double.POSITIVE_INFINITY){
-					value = PMMLConstants.POSITIVE_INFINITY;
+					{
+						rightPredicate = False.INSTANCE;
+					}
 				} else
 
 				{
-					value = toFloatThreshold(threshold);
+					throw new UnsupportedFeatureException("Expected a categorical feature, got " + ExceptionUtil.formatFeature(feature));
 				}
+			} else
 
-				leftPredicate = predicateManager.createSimplePredicate(continuousFeature, SimplePredicate.Operator.LESS_OR_EQUAL, value);
-				rightPredicate = predicateManager.createSimplePredicate(continuousFeature, SimplePredicate.Operator.GREATER_THAN, value);
+			if(splitKind == Tree.SPLIT_NUMERIC){
+				double threshold = thresholds[index];
+
+				if(feature instanceof BinaryFeature){
+					BinaryFeature binaryFeature = (BinaryFeature)feature;
+
+					if(threshold < 0 || threshold > 1){
+						throw new SkLearnException("Expected [0, 1] range threshold value, got " + threshold);
+					}
+
+					Object value = binaryFeature.getValue();
+
+					leftPredicate = predicateManager.createSimplePredicate(binaryFeature, SimplePredicate.Operator.NOT_EQUAL, value);
+					rightPredicate = predicateManager.createSimplePredicate(binaryFeature, SimplePredicate.Operator.EQUAL, value);
+
+					// XXX
+					if(missingGoToLeft != null){
+						defaultLeft = Boolean.TRUE;
+					}
+				} else
+
+				if(feature instanceof MissingValueFeature){
+					MissingValueFeature missingValueFeature = (MissingValueFeature)feature;
+
+					if(threshold != 0.5d){
+						throw new SkLearnException("Expected 0.5 threshold value, got " + threshold);
+					}
+
+					leftPredicate = predicateManager.createSimplePredicate(missingValueFeature, SimplePredicate.Operator.IS_NOT_MISSING, null);
+					rightPredicate = predicateManager.createSimplePredicate(missingValueFeature, SimplePredicate.Operator.IS_MISSING, null);
+				} else
+
+				if(feature instanceof ThresholdFeature){
+					ThresholdFeature thresholdFeature = (ThresholdFeature)feature;
+
+					String name = thresholdFeature.getName();
+
+					Object missingValue = thresholdFeature.getMissingValue();
+
+					java.util.function.Predicate<Object> valueFilter = categoryManager.getValueFilter(name);
+
+					if(!ValueUtil.isNaN(missingValue)){
+						valueFilter = valueFilter.and(value -> !ValueUtil.isNaN(value));
+					}
+
+					float floatThreshold = toFloatThreshold(threshold);
+
+					List<Object> leftValues = thresholdFeature.getValues((Number value) -> (value.floatValue() <= floatThreshold)).stream()
+						.filter(valueFilter)
+						.collect(Collectors.toList());
+
+					List<Object> rightValues = thresholdFeature.getValues((Number value) -> (value.floatValue() > floatThreshold)).stream()
+						.filter(valueFilter)
+						.collect(Collectors.toList());
+
+					leftCategoryManager = leftCategoryManager.fork(name, leftValues);
+					rightCategoryManager = rightCategoryManager.fork(name, rightValues);
+
+					leftPredicate = ThresholdFeatureUtil.createPredicate(thresholdFeature, leftValues, missingValue, predicateManager);
+					rightPredicate = ThresholdFeatureUtil.createPredicate(thresholdFeature, rightValues, missingValue, predicateManager);
+				} else
+
+				{
+					ContinuousFeature continuousFeature = feature.toContinuousFeature(DataType.FLOAT);
+
+					Object value;
+
+					// Happens when missing values are allowed
+					if(threshold == Double.POSITIVE_INFINITY){
+						value = PMMLConstants.POSITIVE_INFINITY;
+					} else
+
+					{
+						value = toFloatThreshold(threshold);
+					}
+
+					leftPredicate = predicateManager.createSimplePredicate(continuousFeature, SimplePredicate.Operator.LESS_OR_EQUAL, value);
+					rightPredicate = predicateManager.createSimplePredicate(continuousFeature, SimplePredicate.Operator.GREATER_THAN, value);
+				}
+			} else
+
+			{
+				throw new SkLearnException("Split kind " + splitKind + " is not supported");
 			}
 
 			int leftIndex = leftChildren[index];
 			int rightIndex = rightChildren[index];
 
-			Node leftChild = encodeNode(leftIndex, leftPredicate, miningFunction, numberOfOutputs, leftChildren, rightChildren, features, thresholds, values, missingGoToLeft, weightedNodeSamples, leftCategoryManager, predicateManager, payloadManager, schema);
-			Node rightChild = encodeNode(rightIndex, rightPredicate, miningFunction, numberOfOutputs, leftChildren, rightChildren, features, thresholds, values, missingGoToLeft, weightedNodeSamples, rightCategoryManager, predicateManager, payloadManager, schema);
+			Node leftChild = encodeNode(leftIndex, leftPredicate, miningFunction, numberOfOutputs, leftChildren, rightChildren, features, thresholds, splitKinds, leftCatBitsets, numberOfCategories, values, missingGoToLeft, weightedNodeSamples, leftCategoryManager, predicateManager, payloadManager, schema);
+			Node rightChild = encodeNode(rightIndex, rightPredicate, miningFunction, numberOfOutputs, leftChildren, rightChildren, features, thresholds, splitKinds, leftCatBitsets, numberOfCategories, values, missingGoToLeft, weightedNodeSamples, rightCategoryManager, predicateManager, payloadManager, schema);
 
 			Node result;
 
@@ -468,6 +536,17 @@ public class TreeUtil {
 		Boolean numeric = estimator.getPMMLOption(HasTreeOptions.OPTION_NUMERIC, Boolean.TRUE);
 		Boolean inputFloat = estimator.getPMMLOption(HasTreeOptions.OPTION_INPUT_FLOAT, Boolean.TRUE);
 
+		if(estimator instanceof HasCategoricalEncoder){
+			HasCategoricalEncoder hasCategoricalEncoder = (HasCategoricalEncoder)estimator;
+
+			OrdinalEncoder categoricalEncoder = hasCategoricalEncoder.getCategoricalEncoder();
+			if(categoricalEncoder != null){
+				List<Boolean> isCategorical = hasCategoricalEncoder.getIsCategorical();
+
+				return toTreeModelSchema(numeric, inputFloat, estimator, categoricalEncoder, isCategorical, schema);
+			}
+		}
+
 		return toTreeModelSchema(numeric, inputFloat, schema);
 	}
 
@@ -557,6 +636,53 @@ public class TreeUtil {
 		};
 
 		return schema.toTransformedSchema(function);
+	}
+
+	static
+	private Schema toTreeModelSchema(Boolean numeric, Boolean inputFloat, Step parent, OrdinalEncoder categoricalEncoder, List<Boolean> isCategorical, Schema schema){
+		SkLearnEncoder encoder = (SkLearnEncoder)schema.getEncoder();
+		Label label = schema.getLabel();
+		List<? extends Feature> features = schema.getFeatures();
+
+		ClassDictUtil.checkSize(isCategorical, features);
+
+		List<Feature> categoricalFeatures = new ArrayList<>();
+		List<Feature> numericalFeatures = new ArrayList<>();
+
+		for(int i = 0; i < features.size(); i++){
+			Feature feature = features.get(i);
+			Boolean categorical = isCategorical.get(i);
+
+			if(categorical){
+				categoricalFeatures.add(feature);
+			} else
+
+			{
+				numericalFeatures.add(feature);
+			}
+		}
+
+		categoricalFeatures = new ArrayList<>(categoricalEncoder.encode(parent, categoricalFeatures, encoder));
+
+		Schema numericalSchema = toTreeModelSchema(numeric, inputFloat, new Schema(encoder, label, numericalFeatures));
+
+		numericalFeatures = new ArrayList<>(numericalSchema.getFeatures());
+
+		List<Feature> result = new ArrayList<>();
+
+		for(int i = 0; i < features.size(); i++){
+			Boolean categorical = isCategorical.get(i);
+
+			if(categorical){
+				result.add(categoricalFeatures.remove(0));
+			} else
+
+			{
+				result.add(numericalFeatures.remove(0));
+			}
+		}
+
+		return new Schema(encoder, label, result);
 	}
 
 	static

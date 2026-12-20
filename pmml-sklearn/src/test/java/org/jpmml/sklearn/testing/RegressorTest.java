@@ -103,6 +103,16 @@ public class RegressorTest extends ValidatingSkLearnEncoderBatchTest implements 
 			}
 
 			@Override
+			public String getInputCsvPath(){
+				String path = super.getInputCsvPath();
+
+				path = path
+					.replace("Cat", "");
+
+				return path;
+			}
+
+			@Override
 			public Table getInput() throws IOException {
 				Table table = super.getInput();
 
@@ -205,6 +215,11 @@ public class RegressorTest extends ValidatingSkLearnEncoderBatchTest implements 
 	@Test
 	public void evaluateMultiDecisionTreeAuto() throws Exception {
 		evaluate(MULTI_DECISION_TREE, AUTO);
+	}
+
+	@Test
+	public void evaluateDecisionTreeAutoCat() throws Exception {
+		evaluate(DECISION_TREE, AUTO + "Cat");
 	}
 
 	@Test
@@ -403,6 +418,11 @@ public class RegressorTest extends ValidatingSkLearnEncoderBatchTest implements 
 	@Test
 	public void evaluateMultiRandomForestAuto() throws Exception {
 		evaluate(MULTI_RANDOM_FOREST, AUTO);
+	}
+
+	@Test
+	public void evaluateRandomForestAutoCat() throws Exception {
+		evaluate(RANDOM_FOREST, AUTO + "Cat");
 	}
 
 	@Test
