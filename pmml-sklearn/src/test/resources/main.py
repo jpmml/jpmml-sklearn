@@ -283,13 +283,14 @@ if "Audit" in datasets:
 
 	build_audit_cat(audit_df, HistGradientBoostingClassifier(max_iter = 11, categorical_features = ["Age"], random_state = 13), "HistGradientBoostingAuditCat")
 
-def build_audit_dtype(audit_df, classifier, name):
+def build_audit_dtype(audit_df, classifier, name, **pmml_options):
 	audit_X, audit_y = split_csv(audit_df)
 
 	pipeline = PMMLPipeline([
 		("classifier", classifier)
 	])
 	pipeline.fit(audit_X, audit_y)
+	pipeline.configure(**pmml_options)
 	pipeline.verify(audit_X.sample(frac = 0.05, random_state = 13))
 	store_pkl(pipeline, name)
 
@@ -311,6 +312,20 @@ if "Audit" in datasets:
 	cat_mask = [column in (cat_cols + ["Deductions"]) for column in audit_df.columns if column != "Adjusted"]
 
 	build_audit_dtype(audit_df, RandomForestClassifier(n_estimators = 5, categorical_features = cat_mask, min_samples_leaf = 5, random_state = 13), "RandomForestAuditCat")
+
+if "Audit" in datasets:
+	audit_na_df = load_audit("AuditNA", stringify = False)
+
+	cat_cols = ["Employment", "Education", "Marital", "Occupation", "Gender"]
+
+	audit_na_object_df = audit_na_df.drop(columns = ["Deductions"])
+	audit_na_object_df[cat_cols] = audit_na_object_df[cat_cols].astype(object)
+
+	build_audit_dtype(audit_na_object_df, DecisionTreeClassifier(categorical_features = cat_cols, min_samples_leaf = 5, random_state = 13), "DecisionTreeAuditCatNA", allow_missing = True)
+
+	cat_mask = [column in (cat_cols + ["Deductions"]) for column in audit_na_df.columns if column != "Adjusted"]
+
+	build_audit_dtype(audit_na_df, RandomForestClassifier(n_estimators = 5, categorical_features = cat_mask, min_samples_leaf = 5, random_state = 13), "RandomForestAuditCatNA", allow_missing = True)
 
 def build_audit_na(audit_na_df, classifier, name, with_proba = True, fit_params = {}, predict_params = {}, predict_proba_params = {}, predict_transformer = None, predict_proba_transformer = None, **pmml_options):
 	audit_na_X, audit_na_y = split_csv(audit_na_df)
@@ -1088,13 +1103,14 @@ if "Auto" in datasets:
 	build_auto(auto_df, TransformedTargetRegressor(DecisionTreeRegressor(random_state = 13)), "TransformedDecisionTreeAuto")
 	build_auto(auto_df, TransformedTargetRegressor(LinearRegression(), func = numpy.log, inverse_func = numpy.exp), "TransformedLinearRegressionAuto")
 
-def build_auto_dtype(auto_df, regressor, name):
+def build_auto_dtype(auto_df, regressor, name, **pmml_options):
 	auto_X, auto_y = split_csv(auto_df)
 
 	pipeline = PMMLPipeline([
 		("regressor", regressor)
 	])
 	pipeline.fit(auto_X, auto_y)
+	pipeline.configure(**pmml_options)
 	pipeline.verify(auto_X.sample(frac = 0.05, random_state = 13))
 	store_pkl(pipeline, name)
 
@@ -1118,6 +1134,22 @@ if "Auto" in datasets:
 	cat_indices = [auto_df.columns.get_loc(column) for column in cat_cols]
 
 	build_auto_dtype(auto_df, RandomForestRegressor(n_estimators = 5, categorical_features = cat_indices, min_samples_leaf = 5, random_state = 13), "RandomForestAutoCat")
+
+if "Auto" in datasets:
+	auto_na_df = load_auto("AutoNA")
+
+	cat_cols = ["cylinders", "model_year", "origin"]
+
+	auto_na_category_df = auto_na_df.copy()
+	auto_na_category_df["cylinders"] = auto_na_category_df["cylinders"].astype("Int64").astype(CategoricalDtype(ordered = True))
+	auto_na_category_df["model_year"] = auto_na_category_df["model_year"].astype("Int64").astype(CategoricalDtype(ordered = True))
+	auto_na_category_df["origin"] = auto_na_category_df["origin"].astype("Int64").astype("category")
+
+	build_auto_dtype(auto_na_category_df, DecisionTreeRegressor(categorical_features = "from_dtype", min_samples_leaf = 5, random_state = 13), "DecisionTreeAutoCatNA", allow_missing = True)
+
+	cat_indices = [auto_na_df.columns.get_loc(column) for column in cat_cols]
+
+	build_auto_dtype(auto_na_df, RandomForestRegressor(n_estimators = 5, categorical_features = cat_indices, min_samples_leaf = 5, random_state = 13), "RandomForestAutoCatNA", allow_missing = True)
 
 def build_hist_auto(auto_df, regressor, name):
 	auto_X, auto_y = split_csv(auto_df)

@@ -248,6 +248,11 @@ public class ClassifierTest extends ValidatingSkLearnEncoderBatchTest implements
 	}
 
 	@Test
+	public void evaluateDecisionTreeAuditCatNA() throws Exception {
+		evaluate(DECISION_TREE, AUDIT + "CatNA");
+	}
+
+	@Test
 	public void evaluateDecisionTreeAuditDict() throws Exception {
 		evaluate(DECISION_TREE, AUDIT + "Dict");
 	}
@@ -424,6 +429,11 @@ public class ClassifierTest extends ValidatingSkLearnEncoderBatchTest implements
 	@Test
 	public void evaluateRandomForestAuditCat() throws Exception {
 		evaluate(RANDOM_FOREST, AUDIT + "Cat");
+	}
+
+	@Test
+	public void evaluateRandomForestAuditCatNA() throws Exception {
+		evaluate(RANDOM_FOREST, AUDIT + "CatNA");
 	}
 
 	@Test

@@ -223,6 +223,11 @@ public class RegressorTest extends ValidatingSkLearnEncoderBatchTest implements 
 	}
 
 	@Test
+	public void evaluateDecisionTreeAutoCatNA() throws Exception {
+		evaluate(DECISION_TREE, AUTO + "CatNA");
+	}
+
+	@Test
 	public void evaluateDecisionTreeAutoNA() throws Exception {
 		evaluate(DECISION_TREE, AUTO_NA);
 	}
@@ -423,6 +428,11 @@ public class RegressorTest extends ValidatingSkLearnEncoderBatchTest implements 
 	@Test
 	public void evaluateRandomForestAutoCat() throws Exception {
 		evaluate(RANDOM_FOREST, AUTO + "Cat");
+	}
+
+	@Test
+	public void evaluateRandomForestAutoCatNA() throws Exception {
+		evaluate(RANDOM_FOREST, AUTO + "CatNA");
 	}
 
 	@Test

@@ -34,7 +34,6 @@ import java.util.stream.Collectors;
 import com.google.common.primitives.Doubles;
 import numpy.core.ScalarUtil;
 import org.dmg.pmml.DataType;
-import org.dmg.pmml.False;
 import org.dmg.pmml.Field;
 import org.dmg.pmml.HasExtensions;
 import org.dmg.pmml.MiningFunction;
@@ -66,6 +65,7 @@ import org.jpmml.converter.DiscreteFeature;
 import org.jpmml.converter.ExceptionUtil;
 import org.jpmml.converter.Feature;
 import org.jpmml.converter.FloatUtil;
+import org.jpmml.converter.InvalidFeatureException;
 import org.jpmml.converter.Label;
 import org.jpmml.converter.MissingValueFeature;
 import org.jpmml.converter.ModelTransformer;
@@ -84,6 +84,7 @@ import org.jpmml.converter.visitors.AbstractExtender;
 import org.jpmml.model.UnsupportedElementException;
 import org.jpmml.model.visitors.AbstractVisitor;
 import org.jpmml.python.ClassDictUtil;
+import org.jpmml.python.PythonFormatterUtil;
 import org.jpmml.sklearn.SkLearnEncoder;
 import org.jpmml.sklearn.SkLearnException;
 import sklearn.Estimator;
@@ -95,6 +96,7 @@ import sklearn.HasMultiApplyField;
 import sklearn.Step;
 import sklearn.StepUtil;
 import sklearn.VersionUtil;
+import sklearn.preprocessing.EncoderUtil;
 import sklearn.preprocessing.OrdinalEncoder;
 
 public class TreeUtil {
@@ -240,20 +242,20 @@ public class TreeUtil {
 					leftCategoryManager = categoryManager.fork(name, leftValues);
 					rightCategoryManager = categoryManager.fork(name, rightValues);
 
-					if(!leftValues.isEmpty()){
+					// All non-missing values go one way, and missing values go the other way
+					if(rightValues.isEmpty()){
+						leftPredicate = predicateManager.createSimplePredicate(discreteFeature, SimplePredicate.Operator.IS_NOT_MISSING, null);
+						rightPredicate = predicateManager.createSimplePredicate(discreteFeature, SimplePredicate.Operator.IS_MISSING, null);
+					} else
+
+					if(leftValues.isEmpty()){
+						leftPredicate = predicateManager.createSimplePredicate(discreteFeature, SimplePredicate.Operator.IS_MISSING, null);
+						rightPredicate = predicateManager.createSimplePredicate(discreteFeature, SimplePredicate.Operator.IS_NOT_MISSING, null);
+					} else
+
+					{
 						leftPredicate = predicateManager.createPredicate(discreteFeature, leftValues);
-					} else
-
-					{
-						leftPredicate = False.INSTANCE;
-					} // End if
-
-					if(!rightValues.isEmpty()){
 						rightPredicate = predicateManager.createPredicate(discreteFeature, rightValues);
-					} else
-
-					{
-						rightPredicate = False.INSTANCE;
 					}
 				} else
 
@@ -662,7 +664,37 @@ public class TreeUtil {
 			}
 		}
 
-		categoricalFeatures = new ArrayList<>(categoricalEncoder.encode(parent, categoricalFeatures, encoder));
+		List<List<Object>> categories = categoricalEncoder.getCategories();
+
+		ClassDictUtil.checkSize(categories, categoricalFeatures);
+
+		for(int i = 0; i < categoricalFeatures.size(); i++){
+			Feature categoricalFeature = categoricalFeatures.get(i);
+			List<Object> featureCategories = categories.get(i);
+
+			if(featureCategories.contains(null)){
+				throw new InvalidFeatureException("Expected " + PythonFormatterUtil.formatValue(Double.NaN) + " as missing category level for " + ExceptionUtil.formatFeature(categoricalFeature) + ", got " + PythonFormatterUtil.formatValue(null))
+					.setSolution("Replace " + PythonFormatterUtil.formatValue(null) + " values with " + PythonFormatterUtil.formatValue(Double.NaN) + " values");
+			}
+		}
+
+		OrdinalEncoder filterOrdinalEncoder = new OrdinalEncoder(categoricalEncoder.getPythonModule(), categoricalEncoder.getPythonName()){
+
+			{
+				update(categoricalEncoder);
+			}
+
+			@Override
+			public List<List<Object>> getCategories(){
+				List<List<Object>> categories = super.getCategories();
+
+				return categories.stream()
+					.map(EncoderUtil::filterCategories)
+					.collect(Collectors.toList());
+			}
+		};
+
+		categoricalFeatures = new ArrayList<>(filterOrdinalEncoder.encode(parent, categoricalFeatures, encoder));
 
 		Schema numericalSchema = toTreeModelSchema(numeric, inputFloat, new Schema(encoder, label, numericalFeatures));
 
