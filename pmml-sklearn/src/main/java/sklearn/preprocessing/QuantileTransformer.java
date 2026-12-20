@@ -39,7 +39,7 @@ import org.jpmml.converter.CMatrixUtil;
 import org.jpmml.converter.ContinuousFeature;
 import org.jpmml.converter.ExpressionUtil;
 import org.jpmml.converter.Feature;
-import org.jpmml.python.FunctionUtil;
+import org.jpmml.python.functions.NumPyFunctions;
 import org.jpmml.sklearn.SkLearnEncoder;
 import sklearn.SkLearnTransformer;
 
@@ -143,7 +143,7 @@ public class QuantileTransformer extends SkLearnTransformer {
 		Constant lowerBound = ExpressionUtil.createConstant(0d + boundsThreshold);
 		Constant upperBound = ExpressionUtil.createConstant(1d - boundsThreshold);
 
-		Apply apply = (Apply)FunctionUtil.encodeFunction("numpy", "clip", Arrays.asList(new FieldRef(valueField), lowerBound, upperBound), encoder);
+		Apply apply = (Apply)NumPyFunctions.CLIP.encode(Arrays.asList(new FieldRef(valueField), lowerBound, upperBound), encoder);
 
 		DefineFunction defineFunction = new DefineFunction(name, OpType.CONTINUOUS, DataType.DOUBLE, null, apply)
 			.addParameterFields(valueField);

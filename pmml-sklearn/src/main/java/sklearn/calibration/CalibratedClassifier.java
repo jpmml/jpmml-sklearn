@@ -51,7 +51,8 @@ import org.jpmml.converter.Schema;
 import org.jpmml.converter.SchemaUtil;
 import org.jpmml.converter.mining.MiningModelUtil;
 import org.jpmml.converter.regression.RegressionModelUtil;
-import org.jpmml.python.FunctionUtil;
+import org.jpmml.python.functions.NumPyFunctions;
+import org.jpmml.python.functions.SciPySpecialFunctions;
 import org.jpmml.sklearn.SkLearnEncoder;
 import sklearn.Calibrator;
 import sklearn.Classifier;
@@ -382,9 +383,9 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 		Constant lowerBound = ExpressionUtil.createConstant(0d + CalibratedClassifier.EPS);
 		Constant upperBound = ExpressionUtil.createConstant(1d - CalibratedClassifier.EPS);
 
-		Apply apply = (Apply)FunctionUtil.encodeFunction("numpy", "clip", Arrays.asList(feature.ref(), lowerBound, upperBound), encoder);
+		Apply apply = (Apply)NumPyFunctions.CLIP.encode(Arrays.asList(feature.ref(), lowerBound, upperBound), encoder);
 
-		apply = (Apply)FunctionUtil.encodeFunction("scipy.special", "logit", Collections.singletonList(apply), encoder);
+		apply = (Apply)SciPySpecialFunctions.LOGIT.encode(Collections.singletonList(apply), encoder);
 
 		OutputField outputField = new OutputField(FieldNameUtil.create("logit", feature), OpType.CONTINUOUS, DataType.DOUBLE)
 			.setResultFeature(ResultFeature.TRANSFORMED_VALUE)

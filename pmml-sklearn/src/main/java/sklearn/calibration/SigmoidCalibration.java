@@ -30,7 +30,7 @@ import org.jpmml.converter.ContinuousFeature;
 import org.jpmml.converter.ExpressionUtil;
 import org.jpmml.converter.Feature;
 import org.jpmml.converter.SchemaUtil;
-import org.jpmml.python.FunctionUtil;
+import org.jpmml.python.functions.SciPySpecialFunctions;
 import org.jpmml.sklearn.SkLearnEncoder;
 import sklearn.Calibrator;
 
@@ -54,7 +54,7 @@ public class SigmoidCalibration extends Calibrator {
 			)
 		);
 
-		apply = (Apply)FunctionUtil.encodeFunction("scipy.special", "expit", Collections.singletonList(apply), encoder);
+		apply = (Apply)SciPySpecialFunctions.EXPIT.encode(Collections.singletonList(apply), encoder);
 
 		DerivedField derivedField = encoder.createDerivedField(createFieldName("sigmoidCalibration", feature), OpType.CONTINUOUS, DataType.DOUBLE, apply);
 
