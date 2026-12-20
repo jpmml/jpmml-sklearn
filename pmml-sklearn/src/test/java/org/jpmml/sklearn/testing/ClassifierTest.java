@@ -251,7 +251,7 @@ public class ClassifierTest extends ValidatingSkLearnEncoderBatchTest implements
 	public void evaluateDecisionTreeAuditCatNA() throws Exception {
 		evaluate(DECISION_TREE, AUDIT + "CatNA");
 
-		evaluate(DECISION_TREE, AUDIT + "CatNA", new ValueAssignment("Occupation", Objects::isNull, "Astronaut"), null);
+		evaluate(DECISION_TREE, AUDIT + "CatNA", new ConditionalValueAssignment("Occupation", Objects::isNull, "Astronaut"), null);
 	}
 
 	@Test
@@ -394,13 +394,13 @@ public class ClassifierTest extends ValidatingSkLearnEncoderBatchTest implements
 
 		List<Integer> rows = Arrays.asList(1, 10, 100);
 
-		evaluate("OneHotEncoder", AUDIT, new ValueAssignment("Occupation", rows, null), new ExceptionAssignment(rows, new ValueCheckException("Field \"Occupation\" cannot accept missing value")));
-		evaluate("OneHotEncoder", AUDIT, new ValueAssignment("Occupation", rows, "Astronaut"), new ExceptionAssignment(rows, new ValueCheckException("Field \"Occupation\" cannot accept invalid value \"Astronaut\"")));
+		evaluate("OneHotEncoder", AUDIT, new PositionalValueAssignment("Occupation", rows, null), new ExceptionAssignment(rows, new ValueCheckException("Field \"Occupation\" cannot accept missing value")));
+		evaluate("OneHotEncoder", AUDIT, new PositionalValueAssignment("Occupation", rows, "Astronaut"), new ExceptionAssignment(rows, new ValueCheckException("Field \"Occupation\" cannot accept invalid value \"Astronaut\"")));
 
 		Error error = new Error()
 			.setMessage("Field \"lower(Deductions)\" cannot accept invalid value");
 
-		evaluate("OneHotEncoder", AUDIT, new ValueAssignment("Deductions", rows, "MAYBE"), new ExceptionAssignment(rows, new ErrorException(error)));
+		evaluate("OneHotEncoder", AUDIT, new PositionalValueAssignment("Deductions", rows, "MAYBE"), new ExceptionAssignment(rows, new ErrorException(error)));
 	}
 
 	@Test
@@ -437,7 +437,7 @@ public class ClassifierTest extends ValidatingSkLearnEncoderBatchTest implements
 	public void evaluateRandomForestAuditCatNA() throws Exception {
 		evaluate(RANDOM_FOREST, AUDIT + "CatNA");
 
-		evaluate(RANDOM_FOREST, AUDIT + "CatNA", new ValueAssignment("Occupation", Objects::isNull, "Astronaut"), null);
+		evaluate(RANDOM_FOREST, AUDIT + "CatNA", new ConditionalValueAssignment("Occupation", Objects::isNull, "Astronaut"), null);
 	}
 
 	@Test

@@ -21,59 +21,35 @@ package org.jpmml.sklearn.testing;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Predicate;
 
 import org.jpmml.evaluator.Table;
 
+abstract
 public class ValueAssignment implements TableMutation {
 
 	private String column = null;
 
-	private List<Integer> rows = null;
-
-	private Predicate<Object> valueFilter = null;
-
 	private Object value = null;
 
 
-	public ValueAssignment(String column, List<Integer> rows, Object value){
+	public ValueAssignment(String column, Object value){
 		setColumn(column);
-		setRows(rows);
-		setValue(value);
-	}
-
-	public ValueAssignment(String column, Predicate<Object> valueFilter, Object value){
-		setColumn(column);
-		setValueFilter(valueFilter);
 		setValue(value);
 	}
 
 	@Override
 	public Table apply(Table table){
 		String column = getColumn();
-		List<Integer> rows = getRows();
-		Predicate<Object> valueFilter = getValueFilter();
 		Object value = getValue();
 
 		List<?> values = table.getValues(column);
 
+		List<Integer> rows = selectRows(values);
+
 		List<Object> mutatedValues = new ArrayList<>(values);
 
-		if(rows != null){
-
-			for(Integer row : rows){
-				mutatedValues.set(row, value);
-			}
-		} else
-
-		{
-			for(int row = 0; row < values.size(); row++){
-				Object rowValue = values.get(row);
-
-				if(valueFilter.test(rowValue)){
-					mutatedValues.set(row, value);
-				}
-			}
+		for(Integer row : rows){
+			mutatedValues.set(row, value);
 		}
 
 		table.setValues(column, mutatedValues);
@@ -81,28 +57,15 @@ public class ValueAssignment implements TableMutation {
 		return table;
 	}
 
+	abstract
+	public List<Integer> selectRows(List<?> values);
+
 	public String getColumn(){
 		return this.column;
 	}
 
 	private void setColumn(String column){
 		this.column = Objects.requireNonNull(column);
-	}
-
-	public List<Integer> getRows(){
-		return this.rows;
-	}
-
-	private void setRows(List<Integer> rows){
-		this.rows = Objects.requireNonNull(rows);
-	}
-
-	public Predicate<Object> getValueFilter(){
-		return this.valueFilter;
-	}
-
-	private void setValueFilter(Predicate<Object> valueFilter){
-		this.valueFilter = Objects.requireNonNull(valueFilter);
 	}
 
 	public Object getValue(){

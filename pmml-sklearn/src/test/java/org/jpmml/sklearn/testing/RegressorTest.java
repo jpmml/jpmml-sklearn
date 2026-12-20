@@ -336,7 +336,7 @@ public class RegressorTest extends ValidatingSkLearnEncoderBatchTest implements 
 		Error error = new Error()
 			.setMessage("Field \"lookup(cylinders, origin)\" cannot accept missing value");
 
-		evaluate(LINEAR_REGRESSION, AUTO, new ValueAssignment("origin", rows, null), new ExceptionAssignment(rows, new ErrorException(error)));
+		evaluate(LINEAR_REGRESSION, AUTO, new PositionalValueAssignment("origin", rows, null), new ExceptionAssignment(rows, new ErrorException(error)));
 	}
 
 	@Test
@@ -367,7 +367,7 @@ public class RegressorTest extends ValidatingSkLearnEncoderBatchTest implements 
 
 		List<Integer> rows = Arrays.asList(1, 10, 100);
 
-		evaluate("OneHotEncoder", AUTO, new ValueAssignment("cylinders", rows, null), new ExceptionAssignment(rows, new ValueCheckException("Field \"cylinders\" cannot accept missing value")));
+		evaluate("OneHotEncoder", AUTO, new PositionalValueAssignment("cylinders", rows, null), new ExceptionAssignment(rows, new ValueCheckException("Field \"cylinders\" cannot accept missing value")));
 	}
 
 	@Test
@@ -536,8 +536,8 @@ public class RegressorTest extends ValidatingSkLearnEncoderBatchTest implements 
 
 		List<Integer> rows = Arrays.asList(1, 10, 100);
 
-		evaluate(POISSON_REGRESSION, VISIT, new ValueAssignment("edlevel", rows, null), new ExceptionAssignment(rows, new ValueCheckException("Field \"edlevel\" cannot accept missing value")));
-		evaluate(POISSON_REGRESSION, VISIT, new ValueAssignment("edlevel", rows, "Kindergarten"), new ExceptionAssignment(rows, new ValueCheckException("Field \"edlevel\" cannot accept invalid value \"Kindergarten\"")));
+		evaluate(POISSON_REGRESSION, VISIT, new PositionalValueAssignment("edlevel", rows, null), new ExceptionAssignment(rows, new ValueCheckException("Field \"edlevel\" cannot accept missing value")));
+		evaluate(POISSON_REGRESSION, VISIT, new PositionalValueAssignment("edlevel", rows, "Kindergarten"), new ExceptionAssignment(rows, new ValueCheckException("Field \"edlevel\" cannot accept invalid value \"Kindergarten\"")));
 	}
 
 	@Test
