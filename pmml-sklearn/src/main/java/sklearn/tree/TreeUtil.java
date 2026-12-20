@@ -209,13 +209,10 @@ public class TreeUtil {
 			if(splitKind == Tree.SPLIT_CATEGORICAL_BITSET){
 
 				if(feature instanceof DiscreteFeature){
-					DiscreteFeature discreteFeature = (DiscreteFeature)feature;
+					DiscreteFeature discreteFeature = ((DiscreteFeature)feature)
+						.expectCardinality(numberOfCategories[featureIndex]);
 
 					String name = discreteFeature.getName();
-
-					if(discreteFeature.size() != numberOfCategories[featureIndex]){
-						throw new SkLearnException("Expected " + numberOfCategories[featureIndex] + " categories, got " + discreteFeature.size());
-					}
 
 					java.util.function.Predicate<Object> valueFilter = categoryManager.getValueFilter(name);
 
