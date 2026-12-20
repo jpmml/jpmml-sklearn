@@ -77,7 +77,13 @@ public class OrdinalEncoder extends BaseEncoder {
 						invalidValueTreatmentMethod = InvalidValueTreatmentMethod.RETURN_INVALID;
 						break;
 					case OrdinalEncoder.HANDLEUNKNOWN_USE_ENCODED_VALUE:
-						invalidValueTreatmentMethod = InvalidValueTreatmentMethod.AS_IS;
+						if(unknownValue == null){
+							invalidValueTreatmentMethod = InvalidValueTreatmentMethod.AS_MISSING;
+						} else
+
+						{
+							invalidValueTreatmentMethod = InvalidValueTreatmentMethod.AS_IS;
+						}
 						break;
 					default:
 						throw new IllegalArgumentException(handleUnknown);

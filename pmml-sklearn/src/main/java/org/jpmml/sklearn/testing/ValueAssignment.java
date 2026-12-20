@@ -21,6 +21,7 @@ package org.jpmml.sklearn.testing;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 import org.jpmml.evaluator.Table;
 
@@ -29,6 +30,8 @@ public class ValueAssignment implements TableMutation {
 	private String column = null;
 
 	private List<Integer> rows = null;
+
+	private Predicate<Object> valueFilter = null;
 
 	private Object value = null;
 
@@ -39,18 +42,38 @@ public class ValueAssignment implements TableMutation {
 		setValue(value);
 	}
 
+	public ValueAssignment(String column, Predicate<Object> valueFilter, Object value){
+		setColumn(column);
+		setValueFilter(valueFilter);
+		setValue(value);
+	}
+
 	@Override
 	public Table apply(Table table){
 		String column = getColumn();
 		List<Integer> rows = getRows();
+		Predicate<Object> valueFilter = getValueFilter();
 		Object value = getValue();
 
 		List<?> values = table.getValues(column);
 
 		List<Object> mutatedValues = new ArrayList<>(values);
 
-		for(Integer row : rows){
-			mutatedValues.set(row, value);
+		if(rows != null){
+
+			for(Integer row : rows){
+				mutatedValues.set(row, value);
+			}
+		} else
+
+		{
+			for(int row = 0; row < values.size(); row++){
+				Object rowValue = values.get(row);
+
+				if(valueFilter.test(rowValue)){
+					mutatedValues.set(row, value);
+				}
+			}
 		}
 
 		table.setValues(column, mutatedValues);
@@ -72,6 +95,14 @@ public class ValueAssignment implements TableMutation {
 
 	private void setRows(List<Integer> rows){
 		this.rows = Objects.requireNonNull(rows);
+	}
+
+	public Predicate<Object> getValueFilter(){
+		return this.valueFilter;
+	}
+
+	private void setValueFilter(Predicate<Object> valueFilter){
+		this.valueFilter = Objects.requireNonNull(valueFilter);
 	}
 
 	public Object getValue(){

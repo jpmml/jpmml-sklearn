@@ -250,6 +250,8 @@ public class ClassifierTest extends ValidatingSkLearnEncoderBatchTest implements
 	@Test
 	public void evaluateDecisionTreeAuditCatNA() throws Exception {
 		evaluate(DECISION_TREE, AUDIT + "CatNA");
+
+		evaluate(DECISION_TREE, AUDIT + "CatNA", new ValueAssignment("Occupation", Objects::isNull, "Astronaut"), null);
 	}
 
 	@Test
@@ -434,6 +436,8 @@ public class ClassifierTest extends ValidatingSkLearnEncoderBatchTest implements
 	@Test
 	public void evaluateRandomForestAuditCatNA() throws Exception {
 		evaluate(RANDOM_FOREST, AUDIT + "CatNA");
+
+		evaluate(RANDOM_FOREST, AUDIT + "CatNA", new ValueAssignment("Occupation", Objects::isNull, "Astronaut"), null);
 	}
 
 	@Test
