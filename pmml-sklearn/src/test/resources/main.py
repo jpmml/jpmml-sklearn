@@ -307,7 +307,7 @@ if "Audit" in datasets:
 	audit_object_df = audit_df.drop(columns = ["Deductions"])
 	audit_object_df[cat_cols] = audit_object_df[cat_cols].astype(object)
 
-	build_audit_dtype(audit_object_df, DecisionTreeClassifier(categorical_features = cat_cols, min_samples_leaf = 5, random_state = 13), "DecisionTreeAuditCat")
+	build_audit_dtype(audit_object_df, DecisionTreeClassifier(categorical_features = cat_cols, min_samples_leaf = 5, splitter = "random", random_state = 13), "DecisionTreeAuditCat")
 
 	cat_mask = [column in (cat_cols + ["Deductions"]) for column in audit_df.columns if column != "Adjusted"]
 
@@ -321,7 +321,7 @@ if "Audit" in datasets:
 	audit_na_object_df = audit_na_df.drop(columns = ["Deductions"])
 	audit_na_object_df[cat_cols] = audit_na_object_df[cat_cols].astype(object)
 
-	build_audit_dtype(audit_na_object_df, DecisionTreeClassifier(categorical_features = cat_cols, min_samples_leaf = 5, random_state = 13), "DecisionTreeAuditCatNA", allow_missing = True)
+	build_audit_dtype(audit_na_object_df, DecisionTreeClassifier(categorical_features = cat_cols, min_samples_leaf = 5, splitter = "random", random_state = 13), "DecisionTreeAuditCatNA", allow_missing = True)
 
 	cat_mask = [column in (cat_cols + ["Deductions"]) for column in audit_na_df.columns if column != "Adjusted"]
 
@@ -1130,7 +1130,7 @@ if "Auto" in datasets:
 	auto_category_df["model_year"] = auto_category_df["model_year"].astype(CategoricalDtype(ordered = True))
 	auto_category_df["origin"] = auto_category_df["origin"].astype("category")
 
-	build_auto_dtype(auto_category_df, DecisionTreeRegressor(categorical_features = "from_dtype", min_samples_leaf = 5, random_state = 13), "DecisionTreeAutoCat")
+	build_auto_dtype(auto_category_df, DecisionTreeRegressor(categorical_features = "from_dtype", min_samples_leaf = 5, splitter = "random", random_state = 13), "DecisionTreeAutoCat")
 
 	cat_indices = [auto_df.columns.get_loc(column) for column in cat_cols]
 
@@ -1146,7 +1146,7 @@ if "Auto" in datasets:
 	auto_na_category_df["model_year"] = auto_na_category_df["model_year"].astype("Int64").astype(CategoricalDtype(ordered = True))
 	auto_na_category_df["origin"] = auto_na_category_df["origin"].astype("Int64").astype("category")
 
-	build_auto_dtype(auto_na_category_df, DecisionTreeRegressor(categorical_features = "from_dtype", min_samples_leaf = 5, random_state = 13), "DecisionTreeAutoCatNA", allow_missing = True)
+	build_auto_dtype(auto_na_category_df, DecisionTreeRegressor(categorical_features = "from_dtype", min_samples_leaf = 5, splitter = "random", random_state = 13), "DecisionTreeAutoCatNA", allow_missing = True)
 
 	cat_indices = [auto_na_df.columns.get_loc(column) for column in cat_cols]
 

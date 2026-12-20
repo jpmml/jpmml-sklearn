@@ -206,7 +206,7 @@ public class TreeUtil {
 
 			int splitKind = (splitKinds != null) ? splitKinds[index] : Tree.SPLIT_NUMERIC;
 
-			if(splitKind == Tree.SPLIT_CATEGORICAL_BITSET){
+			if((splitKind == Tree.SPLIT_CATEGORICAL_BITSET) || (splitKind == Tree.SPLIT_CATEGORICAL_HASH)){
 
 				if(feature instanceof DiscreteFeature){
 					DiscreteFeature discreteFeature = ((DiscreteFeature)feature)
@@ -226,8 +226,7 @@ public class TreeUtil {
 							continue;
 						}
 
-						long word = leftCatBitsets[index * 8 + (i / 32)];
-						if(((word >>> (i % 32)) & 1L) == 1L){
+						if(goesLeft(splitKind, leftCatBitsets, index, i)){
 							leftValues.add(value);
 						} else
 
@@ -759,6 +758,37 @@ public class TreeUtil {
 	}
 
 	static
+	private boolean goesLeft(int splitKind, long[] leftCatBitsets, int index, int category){
+
+		if(splitKind == Tree.SPLIT_CATEGORICAL_BITSET){
+			long word = leftCatBitsets[index * 8 + (category / 32)];
+
+			return ((word >>> (category % 32)) & 1L) == 1L;
+		} else
+
+		if(splitKind == Tree.SPLIT_CATEGORICAL_HASH){
+			int seed = (int)leftCatBitsets[index * 8];
+
+			return (mixUint32(seed ^ category) & 1) == 1;
+		} else
+
+		{
+			throw new IllegalArgumentException();
+		}
+	}
+
+	static
+	private int mixUint32(int x){
+		x ^= (x >>> 16);
+		x *= 0x7feb352d;
+		x ^= (x >>> 15);
+		x *= 0x846ca68b;
+		x ^= (x >>> 16);
+
+		return x;
+	}
+
+	static
 	private double[] getRow(double[] values, int rows, int columns, int row){
 
 		if(values.length != (rows * columns)){
@@ -837,6 +867,11 @@ public class TreeUtil {
 
 				List<Visitor> visitors = new ArrayList<>();
 
+				// XXX
+				if(isEnabled(HasTreeOptions.OPTION_COMPACT)){
+					visitors.add(createNodeMissingSplitNormalizer(miningFunction));
+				} // End if
+
 				if(!isEnabled(HasTreeOptions.OPTION_ALLOW_MISSING)){
 					visitors.add(createNodeDefaultChildCleaner(miningFunction));
 				} // End if
@@ -912,6 +947,39 @@ public class TreeUtil {
 			@Override
 			public void exitTreeModel(TreeModel treeModel){
 				super.exitTreeModel(treeModel);
+			}
+		};
+
+		return result;
+	}
+
+	static
+	private Visitor createNodeMissingSplitNormalizer(MiningFunction miningFunction){
+		Visitor result = new TreeModelTransformer(miningFunction){
+
+			@Override
+			public void enterNode(Node node){
+
+				if(node.hasNodes()){
+					List<Node> children = node.getNodes();
+
+					Node firstChild = children.get(0);
+					Node secondChild = children.get(1);
+
+					Predicate firstPredicate = firstChild.requirePredicate();
+					Predicate secondPredicate = secondChild.requirePredicate();
+
+					if(hasOperator(firstPredicate, SimplePredicate.Operator.IS_MISSING)){
+
+						if(hasOperator(secondPredicate, SimplePredicate.Operator.IS_NOT_MISSING)){
+							swapChildren(node);
+						}
+					}
+				}
+			}
+
+			@Override
+			public void exitNode(Node node){
 			}
 		};
 

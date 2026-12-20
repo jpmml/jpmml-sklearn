@@ -117,6 +117,7 @@ public class Tree extends CythonObject {
 	public static final int SPLIT_LEAF = -1;
 	public static final int SPLIT_NUMERIC = 0;
 	public static final int SPLIT_CATEGORICAL_BITSET = 1;
+	public static final int SPLIT_CATEGORICAL_HASH = 2;
 
 	private static final String[] INIT_ATTRIBUTES_V0_15 = {
 		"n_features",
