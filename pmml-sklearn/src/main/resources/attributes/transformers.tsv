@@ -2,6 +2,7 @@ class	transform
 sklearn.cluster._kmeans.KMeans	+
 sklearn.cluster._kmeans.MiniBatchKMeans	+
 sklearn.compose._column_transformer.ColumnTransformer	+
+sklearn.cross_decomposition._pls.PLSRegression	+
 sklearn.decomposition._incremental_pca.IncrementalPCA	+
 sklearn.decomposition._pca.PCA	+
 sklearn.decomposition._truncated_svd.TruncatedSVD	+
@@ -30,6 +31,7 @@ sklearn.pipeline.FeatureUnion	+
 sklearn.preprocessing._data.Binarizer	+
 sklearn.preprocessing._data.MaxAbsScaler	+
 sklearn.preprocessing._data.MinMaxScaler	+
+sklearn.preprocessing._data.Normalizer	+
 sklearn.preprocessing._data.PowerTransformer	+
 sklearn.preprocessing._data.QuantileTransformer	+
 sklearn.preprocessing._data.RobustScaler	+

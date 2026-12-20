@@ -1,9 +1,11 @@
 class	apply	decision_function	predict	predict_proba
 sklearn.calibration.CalibratedClassifierCV	-	-	+	+
 sklearn.calibration._SigmoidCalibration	-	-	+	-
+sklearn.calibration._TemperatureScaling	-	-	+	-
 sklearn.cluster._kmeans.KMeans	-	-	+	-
 sklearn.cluster._kmeans.MiniBatchKMeans	-	-	+	-
 sklearn.compose._target.TransformedTargetRegressor	-	-	+	-
+sklearn.cross_decomposition._pls.PLSRegression	-	-	+	-
 sklearn.discriminant_analysis.LinearDiscriminantAnalysis	-	+	+	+
 sklearn.dummy.DummyClassifier	-	-	+	+
 sklearn.dummy.DummyRegressor	-	-	+	-
@@ -22,6 +24,7 @@ sklearn.ensemble._stacking.StackingClassifier	-	+	+	+
 sklearn.ensemble._stacking.StackingRegressor	-	-	+	-
 sklearn.ensemble._voting.VotingClassifier	-	-	+	+
 sklearn.ensemble._voting.VotingRegressor	-	-	+	-
+sklearn.ensemble._weight_boosting.AdaBoostClassifier	-	+	+	+
 sklearn.ensemble._weight_boosting.AdaBoostRegressor	-	-	+	-
 sklearn.isotonic.IsotonicRegression	-	-	+	-
 sklearn.kernel_ridge.KernelRidge	-	-	+	-
@@ -61,8 +64,9 @@ sklearn.multioutput.ClassifierChain	-	+	+	+
 sklearn.multioutput.MultiOutputClassifier	-	-	+	+
 sklearn.multioutput.MultiOutputRegressor	-	-	+	-
 sklearn.multioutput.RegressorChain	-	-	+	-
-sklearn.naive_bayes.CategoricalNB	-	-	+	+
 sklearn.naive_bayes.BernoulliNB	-	-	+	+
+sklearn.naive_bayes.CategoricalNB	-	-	+	+
+sklearn.naive_bayes.ComplementNB	-	-	+	+
 sklearn.naive_bayes.GaussianNB	-	-	+	+
 sklearn.naive_bayes.MultinomialNB	-	-	+	+
 sklearn.neighbors._classification.KNeighborsClassifier	-	-	+	+
