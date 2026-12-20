@@ -18,60 +18,15 @@
  */
 package org.jpmml.sklearn.testing;
 
-import java.io.IOException;
-import java.util.Objects;
-import java.util.function.Function;
-import java.util.function.Predicate;
-
-import com.google.common.base.Equivalence;
 import org.jpmml.converter.FieldNameUtil;
 import org.jpmml.converter.FieldNames;
 import org.jpmml.converter.testing.Datasets;
 import org.jpmml.converter.testing.Fields;
-import org.jpmml.evaluator.ResultField;
-import org.jpmml.evaluator.Table;
 import org.junit.jupiter.api.Test;
 import sklearn.Estimator;
 import sklearn.SkLearnMethods;
 
 public class SkLearn2PMMLTest extends SkLearnEncoderBatchTest implements SkLearnAlgorithms, Datasets, Fields {
-
-	@Override
-	public SkLearnEncoderBatch createBatch(String algorithm, String dataset, Predicate<ResultField> columnFilter, Equivalence<Object> equivalence){
-		SkLearnEncoderBatch result = new SkLearnEncoderBatch(algorithm, dataset, columnFilter, equivalence){
-
-			@Override
-			public SkLearnEncoderBatchTest getArchiveBatchTest(){
-				return SkLearn2PMMLTest.this;
-			}
-
-			@Override
-			public Table getInput() throws IOException {
-				Table table = super.getInput();
-
-				String algorithm = getAlgorithm();
-				String dataset = getDataset();
-
-				if(Objects.equals(LINEAR_REGRESSION, algorithm) && Objects.equals("Airline", dataset)){
-					Function<Object, Number> function = new Function<Object, Number>(){
-
-						@Override
-						public Number apply(Object value){
-							String string = (String)value;
-
-							return Integer.valueOf(string);
-						}
-					};
-
-					table.apply("Passengers", function);
-				}
-
-				return table;
-			}
-		};
-
-		return result;
-	}
 
 	@Test
 	public void evaluateDayOfWeekApollo() throws Exception {
