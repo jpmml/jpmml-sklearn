@@ -151,6 +151,22 @@ public class TreeUtil {
 		int[] missingGoToLeft = hasMissingValueSupport ? tree.getMissingGoToLeft() : null;
 		double[] weightedNodeSamples = (miningFunction == MiningFunction.CLASSIFICATION) ? tree.getWeightedNodeSamples() : null;
 
+		// SkLearn 1.10+
+		if(tree.hasattr("n_categories")){
+			int[] splitKinds = tree.getSplitKind();
+
+			for(int splitKind : splitKinds){
+
+				switch(splitKind){
+					case Tree.SPLIT_LEAF:
+					case Tree.SPLIT_NUMERIC:
+						break;
+					default:
+						throw new SkLearnException("Categorical splits are not supported");
+				}
+			}
+		}
+
 		Node root = encodeNode(0, True.INSTANCE, miningFunction, numberOfOutputs, leftChildren, rightChildren, features, thresholds, values, missingGoToLeft, weightedNodeSamples, new CategoryManager(), predicateManager, payloadManager, schema);
 
 		TreeModel treeModel = new TreeModel(miningFunction, ModelUtil.createMiningSchema(schema), root)

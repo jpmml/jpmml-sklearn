@@ -33,7 +33,16 @@ public class Tree extends CythonObject {
 
 	@Override
 	public void __init__(Object[] args){
-		super.__setstate__(INIT_ATTRIBUTES, args);
+
+		// SkLearn 0.15 through 1.9
+		if(args.length == INIT_ATTRIBUTES_V0_15.length){
+			super.__setstate__(INIT_ATTRIBUTES_V0_15, args);
+		} else
+
+		// SkLearn 1.10+
+		{
+			super.__setstate__(INIT_ATTRIBUTES_V1_10, args);
+		}
 	}
 
 	public int[] getChildrenLeft(){
@@ -64,6 +73,10 @@ public class Tree extends CythonObject {
 		return Ints.toArray(getNodeAttribute("missing_go_to_left"));
 	}
 
+	public int[] getSplitKind(){
+		return Ints.toArray(getNodeAttribute("split_kind"));
+	}
+
 	public double[] getValues(){
 		return Doubles.toArray(getNumberArray("values"));
 	}
@@ -74,10 +87,21 @@ public class Tree extends CythonObject {
 
 	public static final List<String> DTYPE_NODE_V0_15 = Arrays.asList("left_child", "right_child", "feature", "threshold", "impurity", "n_node_samples", "weighted_n_node_samples");
 	public static final List<String> DTYPE_NODE_V1_3 = Arrays.asList("left_child", "right_child", "feature", "threshold", "impurity", "n_node_samples", "weighted_n_node_samples", "missing_go_to_left");
+	public static final List<String> DTYPE_NODE_V1_10 = Arrays.asList("left_child", "right_child", "feature", "threshold", "left_cat_bitset", "impurity", "n_node_samples", "weighted_n_node_samples", "missing_go_to_left", "split_kind");
 
-	private static final String[] INIT_ATTRIBUTES = {
+	public static final int SPLIT_LEAF = -1;
+	public static final int SPLIT_NUMERIC = 0;
+
+	private static final String[] INIT_ATTRIBUTES_V0_15 = {
 		"n_features",
 		"n_classes",
 		"n_outputs"
+	};
+
+	private static final String[] INIT_ATTRIBUTES_V1_10 = {
+		"n_features",
+		"n_classes",
+		"n_outputs",
+		"n_categories"
 	};
 }

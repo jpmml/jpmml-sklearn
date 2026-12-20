@@ -22,8 +22,11 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 import com.google.common.collect.Iterables;
+import org.dmg.pmml.Apply;
+import org.dmg.pmml.Constant;
 import org.dmg.pmml.DataType;
 import org.dmg.pmml.DerivedField;
 import org.dmg.pmml.MiningFunction;
@@ -39,6 +42,7 @@ import org.dmg.pmml.regression.RegressionModel;
 import org.dmg.pmml.regression.RegressionTable;
 import org.jpmml.converter.CategoricalLabel;
 import org.jpmml.converter.ContinuousFeature;
+import org.jpmml.converter.ExpressionUtil;
 import org.jpmml.converter.Feature;
 import org.jpmml.converter.FieldNameUtil;
 import org.jpmml.converter.Label;
@@ -47,6 +51,7 @@ import org.jpmml.converter.Schema;
 import org.jpmml.converter.SchemaUtil;
 import org.jpmml.converter.mining.MiningModelUtil;
 import org.jpmml.converter.regression.RegressionModelUtil;
+import org.jpmml.python.FunctionUtil;
 import org.jpmml.sklearn.SkLearnEncoder;
 import sklearn.Calibrator;
 import sklearn.Classifier;
@@ -55,6 +60,8 @@ import sklearn.EstimatorCastException;
 import sklearn.EstimatorUtil;
 import sklearn.HasEstimator;
 import sklearn.SkLearnClassifier;
+import sklearn.Step;
+import sklearn.VersionUtil;
 import sklearn.ensemble.gradient_boosting.GradientBoostingClassifier;
 import sklearn.linear_model.LinearClassifier;
 
@@ -70,8 +77,8 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 		@SuppressWarnings("unused")
 		List<?> classes = getClasses();
 		Classifier estimator = getEstimator();
-		@SuppressWarnings("unused")
 		String method = getMethod();
+		String sklearnVersion = getSkLearnVersion();
 
 		SkLearnEncoder encoder = (SkLearnEncoder)schema.getEncoder();
 		CategoricalLabel categoricalLabel = schema.requireCategoricalLabel();
@@ -83,7 +90,22 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 
 		List<Feature> decisionFunctionFeatures = new ArrayList<>();
 
-		if((estimator instanceof GradientBoostingClassifier) || (estimator instanceof LinearClassifier)){
+		boolean decisionFunction;
+		boolean logit = false;
+
+		if(sklearnVersion != null && VersionUtil.compareVersion(sklearnVersion, "1.10.0") >= 0){
+			decisionFunction = !estimator.hasProbabilityDistribution();
+
+			if(!decisionFunction){
+				logit = Objects.equals(CalibratedClassifier.METHOD_SIGMOID, method);
+			}
+		} else
+
+		{
+			decisionFunction = (estimator instanceof GradientBoostingClassifier) || (estimator instanceof LinearClassifier);
+		} // End if
+
+		if(decisionFunction){
 
 			if(model instanceof MiningModel){
 				MiningModel miningModel = (MiningModel)model;
@@ -239,7 +261,7 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 			Model featureModel = models.get(0);
 			Feature feature = decisionFunctionFeatures.get(0);
 
-			Feature calibratedFeature = calibrate(calibrator, featureModel, feature, encoder);
+			Feature calibratedFeature = calibrate(calibrator, featureModel, feature, logit, encoder);
 
 			calibratorModel = RegressionModelUtil.createBinaryLogisticClassification(Collections.singletonList(calibratedFeature), Collections.singletonList(1d), null, RegressionModel.NormalizationMethod.NONE, false, schema);
 		} else
@@ -254,7 +276,7 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 				Model featureModel = models.size() == 1 ? models.get(0) : models.get(i);
 				Feature feature = decisionFunctionFeatures.get(i);
 
-				Feature calibratedFeature = calibrate(calibrator, featureModel, feature, encoder);
+				Feature calibratedFeature = calibrate(calibrator, featureModel, feature, logit, encoder);
 
 				RegressionTable regressionTable = RegressionModelUtil.createRegressionTable(Collections.singletonList(calibratedFeature), Collections.singletonList(1d), null)
 					.setTargetCategory(categoricalLabel.getValue(i));
@@ -280,6 +302,21 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 	@Override
 	public List<?> getClasses(){
 		return getClasses("classes");
+	}
+
+	@Override
+	public String getSkLearnVersion(){
+		String sklearnVersion = super.getSkLearnVersion();
+
+		if(sklearnVersion == null){
+			Step parent = getParent();
+
+			if(parent != null){
+				return parent.getSkLearnVersion();
+			}
+		}
+
+		return sklearnVersion;
 	}
 
 	public List<Calibrator> getCalibrators(){
@@ -319,8 +356,12 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 	}
 
 	static
-	private Feature calibrate(Calibrator calibrator, Model model, Feature feature, SkLearnEncoder encoder){
+	private Feature calibrate(Calibrator calibrator, Model model, Feature feature, boolean logit, SkLearnEncoder encoder){
 		encoder.export(model, feature.getName());
+
+		if(logit){
+			feature = logit(model, feature, encoder);
+		}
 
 		Feature calibratedFeature = Iterables.getOnlyElement(calibrator.encodeFeatures(Collections.singletonList(feature), encoder));
 
@@ -335,6 +376,27 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 
 		return new ContinuousFeature(encoder, derivedField);
 	}
+
+	static
+	private Feature logit(Model model, Feature feature, SkLearnEncoder encoder){
+		Constant lowerBound = ExpressionUtil.createConstant(0d + CalibratedClassifier.EPS);
+		Constant upperBound = ExpressionUtil.createConstant(1d - CalibratedClassifier.EPS);
+
+		Apply apply = (Apply)FunctionUtil.encodeFunction("numpy", "clip", Arrays.asList(feature.ref(), lowerBound, upperBound), encoder);
+
+		apply = (Apply)FunctionUtil.encodeFunction("scipy.special", "logit", Collections.singletonList(apply), encoder);
+
+		OutputField outputField = new OutputField(FieldNameUtil.create("logit", feature), OpType.CONTINUOUS, DataType.DOUBLE)
+			.setResultFeature(ResultFeature.TRANSFORMED_VALUE)
+			.setFinalResult(false)
+			.setExpression(apply);
+
+		DerivedField derivedField = encoder.createDerivedField(model, outputField, true);
+
+		return new ContinuousFeature(encoder, derivedField);
+	}
+
+	private static final double EPS = Math.ulp(1d);
 
 	private static final String METHOD_ISOTONIC = "isotonic";
 	private static final String METHOD_SIGMOID = "sigmoid";
