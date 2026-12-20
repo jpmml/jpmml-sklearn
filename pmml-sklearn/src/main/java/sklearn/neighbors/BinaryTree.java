@@ -68,7 +68,7 @@ public class BinaryTree extends CythonObject {
 		"dist_metric"
 	};
 
-	public static final List<String> DTYPE_NODEDATA = Arrays.asList("idx_start", "idx_end", "is_leaf", "radius");
+	public static final List<String> DTYPE_NODEDATA_V0_14 = Arrays.asList("idx_start", "idx_end", "is_leaf", "radius");
 
 	private static final String[] SETSTATE_ATTRIBUTES_WEIGHTED;
 

@@ -494,10 +494,10 @@ public class SkLearnEncoder extends PythonEncoder {
 
 		PickleUtil.init(clazzLoader, "sklearn2pmml.properties");
 
-		DType.addDefinition(BinaryTree.DTYPE_NODEDATA);
-		DType.addDefinition(Tree.DTYPE_TREE_OLD);
-		DType.addDefinition(Tree.DTYPE_TREE_NEW);
-		DType.addDefinition(TreePredictor.DTYPE_PREDICTOR_OLD);
-		DType.addDefinition(TreePredictor.DTYPE_PREDICTOR_NEW);
+		DType.addDefinition(BinaryTree.DTYPE_NODEDATA_V0_14);
+		DType.addDefinition(Tree.DTYPE_NODE_V0_15);
+		DType.addDefinition(Tree.DTYPE_NODE_V1_3);
+		DType.addDefinition(TreePredictor.DTYPE_PREDICTOR_RECORD_V0_22);
+		DType.addDefinition(TreePredictor.DTYPE_PREDICTOR_RECORD_V0_24);
 	}
 }
