@@ -229,7 +229,7 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 				switch(resultFeature){
 					case PROBABILITY:
 						{
-							outputField.setName(getDecisionFunctionField(outputField.getValue()));
+							outputField.setName(getUncalibratedProbabilityField(outputField.getValue()));
 
 							decisionFunctionFeatures.add(new ContinuousFeature(encoder, outputField));
 						}
@@ -337,6 +337,22 @@ public class CalibratedClassifier extends SkLearnClassifier implements HasEstima
 		}
 
 		return FieldNameUtil.create(Estimator.FIELD_DECISION_FUNCTION, args);
+	}
+
+	private String getUncalibratedProbabilityField(Object value){
+		Object pmmlSegmentId = getPMMLSegmentId();
+
+		List<?> args;
+
+		if(pmmlSegmentId != null){
+			args = Arrays.asList(pmmlSegmentId, "uncalibrated", value);
+		} else
+
+		{
+			args = Arrays.asList("uncalibrated", value);
+		}
+
+		return FieldNameUtil.create(Classifier.FIELD_PROBABILITY, args);
 	}
 
 	static
